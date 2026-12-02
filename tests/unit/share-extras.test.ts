@@ -3,7 +3,7 @@ import { setupDb, makeUser, makeWorkspace, asUser, rid } from "./helpers";
 import { withSystem } from "@/server/db/context";
 import { saveClient, saveProject } from "@/server/services/workspace";
 import { createManualEntry } from "@/server/services/time";
-import { createShareLink, openPublicReport, readSharedScreenshot, revokeShareLink } from "@/server/services/share";
+import { createShareLink, openPublicReport, readSharedScreenshot, revokeShareLink, updateShareLinkVisibility } from "@/server/services/share";
 import { seal } from "@/server/vault";
 
 beforeAll(async () => {
@@ -94,5 +94,59 @@ describe("client links with screenshots, activity and apps", () => {
     await asUser(s.owner.id, s.slug, (tx, ctx) => revokeShareLink(tx, ctx, id));
     expect(await withSystem((tx) => readSharedScreenshot(tx, token, true, s.acmeShot, "full"))).toBeNull();
     expect(await withSystem((tx) => readSharedScreenshot(tx, "not-a-real-token-at-all-000", true, s.acmeShot, "full"))).toBeNull();
+  });
+
+  it("day view: the link's own 10-minute blocks with their screenshot, activity and app", async () => {
+    const s = await setup();
+    const { token } = await s.link({ showScreenshots: true, showActivity: true, showApps: true });
+    const r = await withSystem((tx) => openPublicReport(tx, token, { ...v, day: null }));
+    if (r.status !== "ok") throw new Error(r.status);
+    const d = r.report.day!;
+    expect(d.seconds).toBe(3600);
+    // 9:00 to 10:00 is six blocks; nothing from Other Co's 11:00 hour.
+    expect(d.slots).toHaveLength(6);
+    expect(d.slots.every((x) => x.project === "Acme site")).toBe(true);
+    const b = d.slots.find((x) => x.slotStart === at(9, 20).toISOString())!;
+    expect(b.screenshots.map((x) => x.id)).toEqual([s.acmeShot]);
+    expect(b.activityPct).toBe(80);
+    expect(b.topApp).toBe("Figma");
+    expect(d.activityPct).toBe(80);
+    expect(d.apps.map((a) => a.name)).toEqual(["Figma"]);
+    expect(d.screenshotCount).toBe(1);
+    expect(d.entries.map((e) => e.description)).toEqual(["acme"]);
+    // A day outside the link falls back to the last day with time.
+    const r2 = await withSystem((tx) => openPublicReport(tx, token, { ...v, day: "2001-01-01" }));
+    if (r2.status !== "ok") throw new Error(r2.status);
+    expect(r2.report.day!.day).toBe(d.day);
+  });
+
+  it("day view hides screenshots, activity and apps when the link doesn't share them", async () => {
+    const s = await setup();
+    const { token } = await s.link({});
+    const r = await withSystem((tx) => openPublicReport(tx, token, { ...v, day: null }));
+    if (r.status !== "ok") throw new Error(r.status);
+    const d = r.report.day!;
+    expect(d.slots).toHaveLength(6);
+    expect(d.slots.every((x) => x.screenshots.length === 0 && x.activityPct === null && x.topApp === null)).toBe(true);
+    expect(d.apps).toEqual([]);
+  });
+
+  it("editing a link turns extras on without changing its address", async () => {
+    const s = await setup();
+    const { id, token } = await s.link({});
+    await asUser(s.owner.id, s.slug, (tx, ctx) =>
+      updateShareLinkVisibility(tx, ctx, id, { showMembers: true, showDescriptions: true, showAmounts: false, showScreenshots: true, showActivity: true, showApps: true }),
+    );
+    const r = await withSystem((tx) => openPublicReport(tx, token, { ...v, day: null }));
+    if (r.status !== "ok") throw new Error(r.status);
+    expect(r.report.showScreenshots && r.report.showActivity && r.report.showApps).toBe(true);
+    expect(await withSystem((tx) => readSharedScreenshot(tx, token, false, s.acmeShot, "thumb"))).not.toBeNull();
+    // Revoked links can't be edited back to life.
+    await asUser(s.owner.id, s.slug, (tx, ctx) => revokeShareLink(tx, ctx, id));
+    await expect(
+      asUser(s.owner.id, s.slug, (tx, ctx) =>
+        updateShareLinkVisibility(tx, ctx, id, { showMembers: true, showDescriptions: true, showAmounts: false, showScreenshots: true, showActivity: true, showApps: true }),
+      ),
+    ).rejects.toThrow();
   });
 });

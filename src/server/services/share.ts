@@ -127,6 +127,30 @@ export async function createShareLink(
   return { id: row!.id, token };
 }
 
+/** Change what an existing link shows. The address, client, dates and password stay the same. */
+export async function updateShareLinkVisibility(
+  tx: Tx,
+  ctx: WsCtx,
+  id: string,
+  input: { showMembers: boolean; showDescriptions: boolean; showAmounts: boolean; showScreenshots: boolean; showActivity: boolean; showApps: boolean },
+) {
+  assertCan(ctx, "share.manage");
+  const r = await tx.q(
+    `UPDATE share_links SET show_members=$3, show_descriptions=$4, show_amounts=$5, show_screenshots=$6, show_activity=$7, show_apps=$8
+      WHERE id=$1 AND workspace_id=$2 AND revoked_at IS NULL RETURNING id`,
+    [id, ctx.workspace.id, input.showMembers, input.showDescriptions, input.showAmounts, input.showScreenshots, input.showActivity, input.showApps],
+  );
+  if (!r.length) throw new NotFoundError("Share link");
+  await audit(tx, {
+    workspaceId: ctx.workspace.id,
+    actorId: ctx.userId,
+    action: "share.updated",
+    targetType: "share_link",
+    targetId: id,
+    metadata: { ...input },
+  });
+}
+
 export async function revokeShareLink(tx: Tx, ctx: WsCtx, id: string) {
   assertCan(ctx, "share.manage");
   const r = await tx.q(`UPDATE share_links SET revoked_at = coalesce(revoked_at, now()) WHERE id=$1 AND workspace_id=$2 RETURNING id`, [id, ctx.workspace.id]);
@@ -197,6 +221,30 @@ export type PublicReport = {
   byProject: { name: string; description: string | null; seconds: number; billable_seconds: number }[];
   byMember: { name: string; seconds: number }[];
   entries: { day: string; member: string | null; project: string | null; description: string | null; seconds: number; billable: boolean }[];
+  /** The chosen day in detail (day view), or null. */
+  day: PublicDay | null;
+};
+
+export type PublicSlot = {
+  slotStart: string;
+  member: string | null;
+  project: string | null;
+  projectColor: string | null;
+  trackedSeconds: number;
+  activityPct: number | null;
+  topApp: string | null;
+  screenshots: { id: string; screen: number }[];
+};
+
+export type PublicDay = {
+  day: string;
+  seconds: number;
+  billableSeconds: number;
+  activityPct: number | null;
+  screenshotCount: number;
+  apps: { name: string; seconds: number; pct: number }[];
+  slots: PublicSlot[];
+  entries: { member: string | null; project: string | null; description: string | null; start: string; end: string; seconds: number; billable: boolean }[];
 };
 
 /** The rows a link may show: its workspace, client or project, and dates. Finished entries only. */
@@ -243,11 +291,130 @@ export async function readSharedScreenshot(tx: Tx, token: string, unlocked: bool
   return { mime: shot.mime, body: unseal(shot.data, `${link.workspace_id}:${id}`) };
 }
 
+/**
+ * One day of a shared report, in 10-minute slots like the Timeline. Every row
+ * comes from the link's own entries (same scope as the rest of the report);
+ * screenshots must belong to those entries, and activity and apps are only
+ * included when the link shares them.
+ */
+async function publicDay(tx: Tx, link: LinkRecord, day: string): Promise<PublicDay> {
+  const { base, params } = linkScope(link);
+  const p = [...params, day];
+  const onDay = `AND (e.started_at AT TIME ZONE w.timezone)::date = $6::date`;
+  const d = DURATION_SQL("e");
+  const members = link.show_members;
+
+  const entries = await tx.q<{ member: string | null; project: string | null; description: string | null; start: Date; end: Date; seconds: number; billable: boolean }>(
+    `SELECT ${members ? "u.name" : "NULL"} AS member, p.name AS project,
+            ${link.show_descriptions ? "nullif(e.description,'')" : "NULL"} AS description,
+            e.started_at AS start, e.ended_at AS end, ${d}::float8 AS seconds, e.billable
+       ${base} ${onDay} ORDER BY e.started_at LIMIT 500`,
+    p,
+  );
+
+  // Slots: each entry cut into the 10-minute blocks it overlaps, per person.
+  const slots = await tx.q<{ slot_start: Date; user_id: string; member: string | null; project: string | null; color: string | null; tracked: number }>(
+    `WITH es AS (SELECT e.id, e.user_id, e.started_at, e.ended_at, u.name AS uname, p.name AS pname, p.color ${base} ${onDay})
+     SELECT g AS slot_start, es.user_id, ${members ? "max(es.uname)" : "NULL"} AS member,
+            (array_agg(es.pname ORDER BY es.started_at DESC))[1] AS project,
+            (array_agg(es.color ORDER BY es.started_at DESC))[1] AS color,
+            least(600, sum(extract(epoch FROM least(es.ended_at, g + interval '10 minutes') - greatest(es.started_at, g))))::int AS tracked
+       FROM es, generate_series(to_timestamp(floor(extract(epoch FROM es.started_at) / 600) * 600), es.ended_at - interval '1 second', interval '10 minutes') g
+      GROUP BY g, es.user_id ORDER BY g, es.user_id LIMIT 1000`,
+    p,
+  );
+  const key = (u: string, t: Date | string) => `${u}|${new Date(t).getTime()}`;
+
+  const shots = new Map<string, { id: string; screen: number }[]>();
+  let screenshotCount = 0;
+  if (link.show_screenshots) {
+    const rows = await tx.q<{ id: string; user_id: string; slot_start: Date; screen_index: number }>(
+      `SELECT s.id, s.user_id, coalesce(s.slot_start, to_timestamp(floor(extract(epoch FROM s.captured_at) / 600) * 600)) AS slot_start, s.screen_index
+         FROM screenshots s JOIN time_entries e ON e.id = s.time_entry_id
+         JOIN workspaces w ON w.id = e.workspace_id LEFT JOIN projects p ON p.id = e.project_id
+        WHERE ${scopeWhere} AND s.workspace_id = $1 ${onDay}
+        ORDER BY s.captured_at, s.screen_index LIMIT 2000`,
+      p,
+    );
+    screenshotCount = rows.length;
+    for (const r of rows) {
+      const k = key(r.user_id, r.slot_start);
+      shots.set(k, [...(shots.get(k) ?? []), { id: r.id, screen: r.screen_index ?? 0 }]);
+    }
+  }
+
+  const slotKeys = slots.map((s) => [s.user_id, new Date(s.slot_start).toISOString()]);
+  const users = slotKeys.map((k) => k[0]);
+  const starts = slotKeys.map((k) => k[1]);
+  const activity = new Map<string, number>();
+  if (link.show_activity && slots.length) {
+    const rows = await tx.q<{ user_id: string; slot_start: Date; activity_pct: number }>(
+      `SELECT a.user_id, a.slot_start, a.activity_pct FROM activity_slots a
+         JOIN unnest($2::uuid[], $3::timestamptz[]) AS k(user_id, slot_start) ON k.user_id = a.user_id AND k.slot_start = a.slot_start
+        WHERE a.workspace_id = $1 AND a.activity_pct IS NOT NULL`,
+      [link.workspace_id, users, starts],
+    );
+    for (const r of rows) activity.set(key(r.user_id, r.slot_start), r.activity_pct);
+  }
+  const topApp = new Map<string, string>();
+  let apps: PublicDay["apps"] = [];
+  if (link.show_apps && slots.length) {
+    const rows = await tx.q<{ user_id: string; slot_start: Date; app_name: string; seconds: number }>(
+      `SELECT x.user_id, x.slot_start, x.app_name, sum(x.seconds)::int AS seconds FROM app_usage x
+         JOIN unnest($2::uuid[], $3::timestamptz[]) AS k(user_id, slot_start) ON k.user_id = x.user_id AND k.slot_start = x.slot_start
+        WHERE x.workspace_id = $1 GROUP BY 1, 2, 3`,
+      [link.workspace_id, users, starts],
+    );
+    const best = new Map<string, number>();
+    const total = new Map<string, number>();
+    for (const r of rows) {
+      const k = key(r.user_id, r.slot_start);
+      if ((best.get(k) ?? -1) < r.seconds) {
+        best.set(k, r.seconds);
+        topApp.set(k, r.app_name);
+      }
+      total.set(r.app_name, (total.get(r.app_name) ?? 0) + r.seconds);
+    }
+    const sum = [...total.values()].reduce((a, b) => a + b, 0);
+    apps = [...total.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12)
+      .map(([name, seconds]) => ({ name, seconds, pct: sum ? Math.round((seconds / sum) * 1000) / 10 : 0 }));
+  }
+
+  const out: PublicSlot[] = slots.map((s) => {
+    const k = key(s.user_id, s.slot_start);
+    return {
+      slotStart: new Date(s.slot_start).toISOString(),
+      member: s.member,
+      project: s.project,
+      projectColor: s.color,
+      trackedSeconds: s.tracked,
+      activityPct: activity.get(k) ?? null,
+      topApp: topApp.get(k) ?? null,
+      screenshots: shots.get(k) ?? [],
+    };
+  });
+  const withAct = out.filter((x) => x.activityPct !== null);
+  const seconds = entries.reduce((n, e) => n + e.seconds, 0);
+  return {
+    day,
+    seconds,
+    billableSeconds: entries.filter((e) => e.billable).reduce((n, e) => n + e.seconds, 0),
+    // Plain average of the blocks, the same rule as the per-day figures in the strip.
+    activityPct: withAct.length ? Math.round(withAct.reduce((n, x) => n + (x.activityPct ?? 0), 0) / withAct.length) : null,
+    screenshotCount,
+    apps,
+    slots: out,
+    entries: entries.map((e) => ({ ...e, start: new Date(e.start).toISOString(), end: new Date(e.end).toISOString() })),
+  };
+}
+
 /** Must be called inside withSystem. */
 export async function openPublicReport(
   tx: Tx,
   token: string,
-  opts: { password?: string; unlocked?: boolean; ipHash: string; userAgent: string },
+  opts: { password?: string; unlocked?: boolean; ipHash: string; userAgent: string; day?: string | null },
 ): Promise<PublicReportState> {
   if (!token || token.length > 100) return { status: "not_found" };
   const link = await tx.one<LinkRecord>(
@@ -370,6 +537,10 @@ export async function openPublicReport(
     : [];
 
   if (!link.show_amounts) totals!.amount_cents = 0;
+  // Day view: the requested day if it has time, otherwise the latest day that does.
+  const days = byDay.map((x) => x.day);
+  const chosen = opts.day && days.includes(opts.day) ? opts.day : days.at(-1);
+  const day = opts.day !== undefined && chosen ? await publicDay(tx, link, chosen) : null;
   return {
     status: "ok",
     report: {
@@ -399,6 +570,7 @@ export async function openPublicReport(
       byProject: byProject.map((p) => ({ ...p, description: link.show_descriptions ? p.description : null })),
       byMember,
       entries,
+      day,
     },
   };
 }

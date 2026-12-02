@@ -8,7 +8,7 @@ import { Button, SubmitButton } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Badge, EmptyState } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
-import { createShareAction, revokeShareAction } from "@/app/app/actions";
+import { createShareAction, revokeShareAction, updateShareAction } from "@/app/app/actions";
 import { relative } from "@/lib/format";
 
 export type ShareLink = {
@@ -20,6 +20,7 @@ export type ShareLink = {
   hasPassword: boolean;
   /** Extras the client can see, e.g. ["screenshots", "activity"]. */
   extras: string[];
+  show: { members: boolean; descriptions: boolean; amounts: boolean; screenshots: boolean; activity: boolean; apps: boolean };
   expiresAt: string | null;
   revokedAt: string | null;
   views: number;
@@ -33,6 +34,7 @@ export function ShareLinks({
   clients,
   projects,
   defaults,
+  tracking,
   now,
 }: {
   slug: string;
@@ -40,8 +42,11 @@ export function ShareLinks({
   clients: { id: string; name: string }[];
   projects: { id: string; name: string; clientId: string | null }[];
   defaults: { from: string; to: string; clientId?: string };
+  /** What this workspace records; new links share it by default. */
+  tracking: { screenshots: boolean; activity: boolean; apps: boolean };
   now: number;
 }) {
+  const [editing, setEditing] = useState<ShareLink | null>(null);
   const sp = useSearchParams();
   const [manualOpen, setOpen] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
@@ -90,6 +95,11 @@ export function ShareLinks({
                 </span>
                 <span className="text-xs text-muted">{l.expiresAt ? `Expires ${new Date(l.expiresAt).toLocaleDateString()}` : "No expiry"}</span>
                 <Badge tone={s.tone}>{s.t}</Badge>
+                {s.t === "Active" && (
+                  <Button variant="ghost" size="sm" onClick={() => setEditing(l)} aria-label={`Edit what ${l.title} shows`}>
+                    Edit
+                  </Button>
+                )}
                 {s.t === "Active" && (
                   <Button
                     variant="ghost"
@@ -177,9 +187,7 @@ export function ShareLinks({
               <Switch name="showMembers" defaultChecked label="Show who did the work" hint="Names only. Emails and rates are never shown." />
               <Switch name="showDescriptions" defaultChecked label="Show entry descriptions" />
               <Switch name="showAmounts" label="Show billable amounts" hint="Uses your rates. Off by default." />
-              <Switch name="showScreenshots" label="Show screenshots" hint="The client sees screenshots taken during this work, so it shows what was on people's screens. Off by default." />
-              <Switch name="showActivity" label="Show activity levels" hint="Average activity % per day, from the desktop app." />
-              <Switch name="showApps" label="Show apps used" hint="Time per app during this work, from the desktop app." />
+              <ShowExtras tracking={tracking} />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Password" name="password" optional hint="Share it separately from the link.">
@@ -200,6 +208,54 @@ export function ShareLinks({
           </ActionForm>
         )}
       </Dialog>
+
+      <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} title={editing ? `What “${editing.title}” shows` : ""} description="Changes apply the next time the client opens or refreshes the link. The address stays the same." size="lg">
+        {editing && (
+          <ActionForm
+            key={editing.id}
+            action={updateShareAction.bind(null, slug, editing.id)}
+            onSuccess={() => {
+              setEditing(null);
+              router.refresh();
+            }}
+          >
+            <div className="grid gap-3 rounded-xl border border-line p-4">
+              <Switch name="showMembers" defaultChecked={editing.show.members} label="Show who did the work" hint="Names only. Emails and rates are never shown." />
+              <Switch name="showDescriptions" defaultChecked={editing.show.descriptions} label="Show entry descriptions" />
+              <Switch name="showAmounts" defaultChecked={editing.show.amounts} label="Show billable amounts" hint="Uses your rates." />
+              <ShowExtras tracking={tracking} values={editing.show} />
+            </div>
+            <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+          </ActionForm>
+        )}
+      </Dialog>
     </div>
+  );
+}
+
+/** Screenshots, activity and apps: on by default when this workspace records them. */
+function ShowExtras({ tracking, values }: { tracking: { screenshots: boolean; activity: boolean; apps: boolean }; values?: { screenshots: boolean; activity: boolean; apps: boolean } }) {
+  const off = (what: string) => ` Your workspace doesn't record ${what} right now; turn it on in Settings.`;
+  return (
+    <>
+      <Switch
+        name="showScreenshots"
+        defaultChecked={values ? values.screenshots : tracking.screenshots}
+        label="Show screenshots"
+        hint={`The client sees each 10-minute block's screenshots, so they see what was on screen.${tracking.screenshots ? "" : off("screenshots")}`}
+      />
+      <Switch
+        name="showActivity"
+        defaultChecked={values ? values.activity : tracking.activity}
+        label="Show activity levels"
+        hint={`Activity % for every 10-minute block and each day.${tracking.activity ? "" : off("activity")}`}
+      />
+      <Switch
+        name="showApps"
+        defaultChecked={values ? values.apps : tracking.apps}
+        label="Show apps used"
+        hint={`The main app in each block, and time per app for each day.${tracking.apps ? "" : off("app names")}`}
+      />
+    </>
   );
 }

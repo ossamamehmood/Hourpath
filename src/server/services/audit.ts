@@ -40,6 +40,7 @@ export type AuditAction =
   | "timesheet.approved"
   | "timesheet.rejected"
   | "share.created"
+  | "share.updated"
   | "share.revoked"
   | "share.viewed"
   | "screenshots.settings_changed"

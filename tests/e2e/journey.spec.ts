@@ -149,9 +149,25 @@ test.describe.serial("agency journey", () => {
     await expect(g.locator("main").getByRole("alert")).toContainText("isn't right");
     await g.getByLabel("Password", { exact: true }).fill("acme-secret");
     await g.getByRole("button", { name: "View report" }).click();
+    // Opens on Day by day: the latest day's 10-minute blocks.
+    await expect(g.getByRole("link", { name: "Day by day" })).toHaveAttribute("aria-current", "page");
+    await expect(g.getByRole("heading", { name: "Work log" })).toBeVisible();
+    await expect(g.getByText(/ to .*(AM|PM)/).first()).toBeVisible();
+    await g.getByRole("link", { name: "By week" }).click();
     await expect(g.getByText("Client workshop")).toBeVisible();
     const robots = (await g.request.get(url)).headers()["x-robots-tag"];
     expect(robots).toContain("noindex");
+
+    // Edit what the link shows, without a new address.
+    await dlg.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Edit what Acme monthly report shows" }).click();
+    const edit = page.getByRole("dialog");
+    await edit.getByText("Show apps used", { exact: true }).click();
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText(/^Saved\. The client sees the change/)).toBeVisible();
+    await expect(page.getByText(/shows .*apps/)).toBeVisible();
+    await g.goto(url);
+    await expect(g.getByRole("heading", { name: "Work log" })).toBeVisible();
     await guest.close();
   });
 

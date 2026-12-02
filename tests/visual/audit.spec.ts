@@ -105,7 +105,7 @@ test("every page is free of layout glitches", async ({ page }) => {
     `/device`,
     `/device?code=${DEVICE_CODE}`,
     `/r/${SHARE_TOKEN}`,
-    `/r/${SHARE_TOKEN}?view=day`,
+    `/r/${SHARE_TOKEN}?view=week`,
     `/r/${SHARE_TOKEN}?view=month`,
   ];
 
