@@ -1,7 +1,9 @@
 name: Desktop app
 
-# Builds and tests HourPath for Windows. Publishing a GitHub release whose tag
-# is like desktop-v1.0.0 (or pushing such a tag) attaches the installer to it.
+# Builds and tests HourPath for Windows. Every passing build on main publishes
+# the installer automatically as the release desktop-v<version> (created the
+# first time, refreshed after that), which is where the website's Download
+# button points. Publishing a release or pushing a desktop-v* tag also works.
 on:
   release:
     types: [published]
@@ -85,11 +87,14 @@ jobs:
   release:
     name: Publish to GitHub Releases
     needs: windows
-    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: desktop/package.json
       - uses: actions/download-artifact@v4
         with:
           name: HourPath-Windows
@@ -97,8 +102,13 @@ jobs:
       - name: Create the release, or attach to the one just published
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            TAG="desktop-v$(node -p "require('./desktop/package.json').version")"
+          else
+            TAG="$REF_NAME"
+          fi
           VERSION="${TAG#desktop-v}"
           cat > notes.md <<NOTES
           HourPath for Windows ${VERSION}.
@@ -111,6 +121,6 @@ jobs:
             gh release upload "$TAG" out/HourPath-Setup-x64.exe out/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "HourPath for Windows ${VERSION}" --notes-file notes.md
           else
-            gh release create "$TAG" out/HourPath-Setup-x64.exe out/SHA256SUMS.txt \
-              --repo "$GITHUB_REPOSITORY" --title "HourPath for Windows ${VERSION}" --notes-file notes.md
+            gh release create "$TAG" out/HourPath-Setup-x64.exe out/SHA256SUMS.txt --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY" --title "HourPath for Windows ${VERSION}" --notes-file notes.md --latest
           fi

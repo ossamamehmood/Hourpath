@@ -5,7 +5,7 @@ import { pageQuery } from "@/server/pages/context";
 import { dayBounds, listSlots } from "@/server/services/slots";
 import { listMembers } from "@/server/services/workspace";
 import { can } from "@/lib/roles";
-import { DESKTOP_DOWNLOAD_URL } from "@/lib/desktop";
+import { DESKTOP_DIRECT_PATH } from "@/lib/desktop";
 import { addDays, dayLabel, duration, todayIn } from "@/lib/format";
 import { EmptyState, PageHeader, Panel, PanelHeader, Stat } from "@/components/ui/misc";
 import { MemberPicker, TimelineHours, type HourRow } from "./timeline-client";
@@ -111,7 +111,8 @@ export default async function TimelinePage({ params, searchParams }: PageProps<"
       {showAppHint && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-raised px-5 py-3.5 text-sm">
           <p className="text-muted">Your workspace records activity levels and apps. They come from the Windows app, which you haven&apos;t used this day.</p>
-          <a href={DESKTOP_DOWNLOAD_URL} className="inline-flex h-9 items-center gap-2 rounded-full border border-line-strong px-4 text-[13px] font-medium hover:bg-sunken">
+          <a href={DESKTOP_DIRECT_PATH}
+              download className="inline-flex h-9 items-center gap-2 rounded-full border border-line-strong px-4 text-[13px] font-medium hover:bg-sunken">
             <Download className="h-4 w-4" aria-hidden />
             Download for Windows
           </a>

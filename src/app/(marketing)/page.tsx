@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DESKTOP_DIRECT_PATH } from "@/lib/desktop";
 import { Check, Minus } from "lucide-react";
 import { Hero } from "@/components/marketing/hero";
 import { Route, Stop } from "@/components/marketing/route";
@@ -258,7 +259,7 @@ export default function HomePage() {
             </Link>
             <p className="text-[13px] text-[color-mix(in_oklab,var(--ink-950)_70%,transparent)]">
               Set up in about a minute. Prefer an app?{" "}
-              <Link href="/download" className="font-medium underline underline-offset-4">Download for Windows</Link>
+              <a href={DESKTOP_DIRECT_PATH} download className="font-medium underline underline-offset-4">Download for Windows</a>
             </p>
           </div>
         </div>

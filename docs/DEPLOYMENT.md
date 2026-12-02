@@ -81,7 +81,6 @@ GitHub sometimes delivers a push notification to Vercel late. On December 2, a d
 
 ## Releasing the Windows app
 
-1. Bump the version in `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/tauri.conf.json` and `src/lib/desktop.ts`.
-2. Merge to `main` and wait for the "Desktop app" workflow to pass.
-3. On GitHub, open Releases → Draft a new release. Type the tag `desktop-vX.Y.Z` (choose "Create new tag on publish", target `main`), give it any title and click Publish. About 20 minutes later the workflow has built, tested and attached `HourPath-Setup-x64.exe` and `SHA256SUMS.txt`, and `/download` points at it. (Pushing the tag from git does the same.)
+Nothing to do by hand. Every time the "Desktop app" workflow passes on `main`, it publishes the installer as the release `desktop-v<version>` (from `desktop/package.json`): it creates the release the first time and refreshes the files after that. Every "Download for Windows" button links to `/download/windows`, which redirects to the newest installer, so a click downloads it straight away.
 
+For a new version, bump it in `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/tauri.conf.json` and `src/lib/desktop.ts`, then merge.

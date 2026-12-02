@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Download } from "lucide-react";
-import { DESKTOP_CHECKSUMS_URL, DESKTOP_DOWNLOAD_URL, DESKTOP_RELEASES_URL, DESKTOP_VERSION } from "@/lib/desktop";
+import { DESKTOP_CHECKSUMS_URL, DESKTOP_DIRECT_PATH, DESKTOP_RELEASES_URL, DESKTOP_VERSION } from "@/lib/desktop";
 
 export const metadata = {
   title: "HourPath for Windows",
@@ -53,7 +53,8 @@ export default function DownloadPage() {
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <a
-              href={DESKTOP_DOWNLOAD_URL}
+              href={DESKTOP_DIRECT_PATH}
+              download
               className="inline-flex h-12 items-center gap-2 rounded-xl bg-fg px-6 text-[15px] font-medium text-bg transition hover:opacity-90 active:scale-[0.98]"
             >
               <Download className="h-4 w-4" aria-hidden />

@@ -4,7 +4,7 @@ import { Download, Laptop } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { initialActionState } from "@/lib/action-state";
-import { DESKTOP_DOWNLOAD_URL } from "@/lib/desktop";
+import { DESKTOP_DIRECT_PATH } from "@/lib/desktop";
 import { Panel, PanelHeader } from "@/components/ui/misc";
 import { revokeDeviceAction } from "@/app/app/actions";
 
@@ -37,7 +37,8 @@ export function DevicesPanel({ devices }: { devices: DeviceItem[] }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted">No desktop apps signed in yet.</p>
             <a
-              href={DESKTOP_DOWNLOAD_URL}
+              href={DESKTOP_DIRECT_PATH}
+              download
               className="inline-flex h-9 items-center gap-2 rounded-full border border-line-strong px-4 text-[13px] font-medium hover:bg-sunken"
             >
               <Download className="h-4 w-4" aria-hidden />
