@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 (December 2, 2026)
+
+Phase 1 of the 1.0 plan: the web app, fixed and checked page by page.
+
+### Fixed
+
+- Screen capture in a background tab no longer saves black images or stops after a few minutes. Captures are scheduled from a background worker, frames are read straight from the screen stream, blank frames are rejected and retried, and the browser isn't decoding a video player the whole time.
+- The project picker and menus open above the page, fully on screen, instead of being cut off by the timer card.
+- Phone layouts: the Team page pushed its "Invite people" button off screen, and Reports and the dashboard scrolled sideways. Wide tables now scroll inside their own box.
+- Buttons no longer squeeze below their label; panel headers wrap their action under the title on narrow screens.
+- A hydration error on every app page while a timer was running (the live clock rendered a second apart on the server and in the browser).
+
+### Added
+
+- The running timer shows in the browser tab title, so it's visible from any tab.
+- Tests: a capture test with a simulated screen that checks the saved image isn't blank, and a layout audit of every app page at phone and laptop sizes in both themes, now part of CI.
+- Dependency updates combined into one tested change; Dependabot now opens one grouped PR a week.
+
 ## 0.3.0 (December 2, 2026)
 
 Launch on Neon, a security pass, and the repository's public face.

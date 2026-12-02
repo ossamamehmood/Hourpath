@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { Floating } from "./floating";
 
 /** Small accessible dropdown menu: button + list, closes on outside click and Escape. */
 export function Menu({
@@ -19,15 +20,17 @@ export function Menu({
   const [open, setOpen] = useState(false);
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !panel.current?.contains(t)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+        const items = Array.from(panel.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
         const i = items.indexOf(document.activeElement as HTMLElement);
         const next = e.key === "ArrowDown" ? items[(i + 1) % items.length] : items[(i - 1 + items.length) % items.length];
         next?.focus();
@@ -45,20 +48,9 @@ export function Menu({
     <div ref={ref} className="relative inline-block">
       {trigger({ onClick: () => setOpen((o) => !o), "aria-expanded": open, "aria-controls": id, "aria-haspopup": "menu" })}
       {open && (
-        <div
-          id={id}
-          role="menu"
-          aria-label={label}
-          className={cn(
-            "absolute z-50 mt-1.5 min-w-[200px] origin-top rounded-xl border border-line bg-raised p-1 shadow-3",
-            "animate-[hp-menu-in_140ms_var(--ease-out)]",
-            align === "end" ? "right-0" : "left-0",
-            className,
-          )}
-        >
+        <Floating anchor={ref} panelRef={panel} align={align} id={id} role="menu" label={label} className={cn("min-w-[200px] p-1", className)}>
           {children(() => setOpen(false))}
-          <style>{`@keyframes hp-menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}`}</style>
-        </div>
+        </Floating>
       )}
     </div>
   );

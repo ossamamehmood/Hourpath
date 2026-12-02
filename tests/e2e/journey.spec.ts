@@ -79,6 +79,8 @@ test.describe.serial("agency journey", () => {
     const timer = page.getByRole("region", { name: "Timer" });
     await timer.getByLabel("Description").fill("Homepage wireframes");
     await timer.getByRole("button", { name: /No project/ }).click();
+    // The list opens above the page, fully on screen, not clipped by the timer card.
+    await expect(page.getByRole("option", { name: /Website redesign/ })).toBeInViewport({ ratio: 1 });
     await page.getByRole("option", { name: /Website redesign/ }).click();
     await timer.getByRole("button", { name: "Start timer" }).click();
     await expect(timer.getByRole("button", { name: "Stop timer" })).toBeVisible();

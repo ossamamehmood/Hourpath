@@ -294,3 +294,24 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Floating panels (menus, pickers) open in the top layer. */
+@keyframes hp-float-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.hp-float-in { animation: hp-float-in 140ms var(--ease-out); }
+.hp-float-in[data-side="top"] { transform-origin: bottom; }
+@media (prefers-reduced-motion: reduce) {
+  .hp-float-in { animation: none; }
+}
+
+/*
+ * Grid and flex children default to min-width: auto, so a wide table or a
+ * long unbroken string pushes the whole column wider than the screen instead
+ * of scrolling inside its own box. In the app, let them shrink. :where()
+ * keeps specificity at zero, so any component can still override it.
+ */
+:where(#main) :where(.grid, .flex) > * {
+  min-width: 0;
+}

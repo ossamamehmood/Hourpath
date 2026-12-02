@@ -164,7 +164,8 @@ export function TimerBar({ slug, running: initial, serverNow, projects, tasks, e
                 </span>
               )}
               {isRunning && !paused && <span className="live-dot" aria-hidden />}
-              <span className={cn("font-mono tabular text-[22px] font-medium tracking-tight", !isRunning && "text-subtle", paused && "text-warning")}>
+              {/* A live clock: the server and the browser render it a moment apart. */}
+              <span suppressHydrationWarning className={cn("font-mono tabular text-[22px] font-medium tracking-tight", !isRunning && "text-subtle", paused && "text-warning")}>
                 {clock(seconds)}
               </span>
             </div>

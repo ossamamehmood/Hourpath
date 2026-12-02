@@ -8,12 +8,12 @@ export function Panel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 
 export function PanelHeader({ title, description, action, className }: { title: ReactNode; description?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cn("flex items-start justify-between gap-4 px-5 pb-3 pt-4", className)}>
-      <div className="min-w-0">
+    <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pb-3 pt-4", className)}>
+      <div className="min-w-0 flex-1 basis-56">
         <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h2>
         {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
       </div>
-      {action}
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
