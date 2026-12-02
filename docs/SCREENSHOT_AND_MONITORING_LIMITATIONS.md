@@ -2,7 +2,7 @@
 
 ## The honest summary
 
-A website **cannot** silently capture someone's desktop, see which apps they use, or record keystrokes in other windows. Browsers forbid it, and HourPath doesn't try.
+A website **cannot** silently capture someone's desktop, see which apps they use, or count keyboard use in other windows. Browsers forbid it. For teams that need those, HourPath has an optional Windows app with its own rules (below). Nothing is ever recorded that the workspace hasn't switched on.
 
 What a website **can** do is ask the person to share a screen, window or tab using the browser's Screen Capture API (`navigator.mediaDevices.getDisplayMedia`). HourPath uses exactly that, with these rules.
 
@@ -31,6 +31,28 @@ What a website **can** do is ask the person to share a screen, window or tab usi
 - **What gets captured depends on the choice.** If the person shares one tab, only that tab is captured.
 - **Safari and Firefox** support screen sharing, but picker options differ (Firefox doesn't offer "entire screen" on all platforms).
 
-## What would need a desktop companion (not built)
+## The Windows app
 
-Full-desktop periodic screenshots without a sharing prompt, app/window usage, idle detection across the OS, and keyboard/mouse activity levels all require a native app with OS permissions. That would be a separate, optional product with its own consent flow. It is **out of scope** for this release by design.
+Some things need a native app: screenshots of every screen without a sharing prompt, captures that keep working while you're in other apps, activity levels, app names and idle detection. HourPath for Windows does these, under the same workspace switches (`desktop/README.md`, `/download`).
+
+| Rule | Implementation |
+|---|---|
+| Off unless the workspace says so | Each feature follows its own switch: `screenshots_enabled`, `track_activity`, `track_apps`, `track_window_titles` |
+| Shown before it starts | After sign-in the app lists exactly what this workspace records, and shows it on the main screen the whole time |
+| Only while working | Nothing is recorded while the timer is stopped or paused, and the server rejects data for slots without tracked time |
+| Screenshots | Every screen, at random times averaging the interval (gaps of 60 to 140%). Blank frames (locked screen, protected video) are skipped. WebP, at most 1920 px wide, encrypted at rest like browser captures |
+| Activity | Counts of key presses and mouse events per 10-minute slot. The keyboard hook never reads which key. The server works out the percentage and caps it at the tracked time |
+| Apps | The app in front, named from its version info ("Google Chrome"). Window titles only if the workspace also allows them; they can include web page titles |
+| Idle | After a set time without keyboard or mouse (10 minutes by default), the app asks whether to keep the time, remove it and keep tracking, or remove it and stop |
+| Offline | Screenshots (up to 23 hours) and activity (up to 7 days) wait on disk and upload later. The server files late screenshots at the moment they were taken, if there was tracked time then |
+| Enforced on the server | Every upload is checked against the workspace settings and the person's tracked time, so a modified app can't collect more |
+| Deletion | Deleting a 10-minute block in the Timeline removes its time, screenshots, activity and apps, and the app can't send them back |
+
+### Windows app limits
+
+- Windows 10 and 11, 64-bit only. No macOS or Linux build yet (the code compiles there, minus the input, idle and window parts).
+- The installer isn't code-signed, so SmartScreen warns the first time. Signing needs a paid certificate.
+- Activity is a count, not a judgement. Reading, thinking and calls look "inactive". Treat it as context, not a score.
+- Apps that run elevated (as administrator) can hide from a normal-user app; their time then shows without an app name.
+- Some games and protected video players show black in captures; those frames are skipped.
+- Quitting the app from the tray doesn't stop the timer (the timer lives on the server).
