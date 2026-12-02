@@ -6,11 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
+import { CaptureEngine } from "@/lib/capture-engine";
 import { useClientValue } from "@/lib/use-client-value";
-
-function captureSupported() {
-  return Boolean(navigator.mediaDevices?.getDisplayMedia) && !/Android|iPhone|iPad/i.test(navigator.userAgent);
-}
 
 /**
  * Consent-based browser screen capture.
@@ -24,13 +21,13 @@ function captureSupported() {
  *  - no keystrokes, clicks, typed text, audio or URLs are recorded
  */
 export function CaptureControl({ slug, intervalMinutes, timerRunning }: { slug: string; intervalMinutes: number; timerRunning: boolean }) {
-  const supported = useClientValue(captureSupported, true);
-  const [stream, setStream] = useState<MediaStream | null>(null);
+  const supported = useClientValue(CaptureEngine.supported, true);
+  const [engine, setEngine] = useState<CaptureEngine | null>(null);
   const [consentOpen, setConsentOpen] = useState(false);
   const [last, setLast] = useState<Date | null>(null);
   const [count, setCount] = useState(0);
-  const video = useRef<HTMLVideoElement | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [skipped, setSkipped] = useState(0);
+  const pending = useRef<{ blob: Blob; width: number; height: number } | null>(null);
   const running = useRef(timerRunning);
   useEffect(() => {
     running.current = timerRunning;
@@ -38,63 +35,69 @@ export function CaptureControl({ slug, intervalMinutes, timerRunning }: { slug: 
   const { toast } = useToast();
 
   const stop = useCallback(() => {
-    stream?.getTracks().forEach((t) => t.stop());
-    setStream(null);
-    if (timer.current) clearInterval(timer.current);
-    timer.current = null;
-  }, [stream]);
+    engine?.stop();
+    setEngine(null);
+  }, [engine]);
 
-  const capture = useCallback(async () => {
-    const v = video.current;
-    if (!v || !running.current || v.videoWidth === 0) return;
-    const scale = Math.min(1, 1280 / v.videoWidth);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(v.videoWidth * scale);
-    canvas.height = Math.round(v.videoHeight * scale);
-    canvas.getContext("2d")!.drawImage(v, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.6));
-    if (!blob) return;
-    const fd = new FormData();
-    fd.append("image", blob, "capture.jpg");
-    fd.append("width", String(canvas.width));
-    fd.append("height", String(canvas.height));
-    const r = await fetch(`/api/w/${slug}/captures`, { method: "POST", body: fd }).catch(() => null);
-    if (r?.ok) {
-      setLast(new Date());
-      setCount((c) => c + 1);
-    } else if (r && r.status !== 409) {
-      const j = (await r.json().catch(() => ({}))) as { error?: string };
-      toast({ tone: "error", title: j.error ?? "A capture couldn't be saved." });
-    }
-  }, [slug, toast]);
+  const upload = useCallback(
+    async (shot: { blob: Blob; width: number; height: number }) => {
+      const fd = new FormData();
+      fd.append("image", shot.blob, shot.blob.type === "image/webp" ? "capture.webp" : "capture.jpg");
+      fd.append("width", String(shot.width));
+      fd.append("height", String(shot.height));
+      const r = await fetch(`/api/w/${slug}/captures`, { method: "POST", body: fd }).catch(() => null);
+      if (r?.ok) {
+        setLast(new Date());
+        setCount((c) => c + 1);
+        return true;
+      }
+      // 409 = no running timer any more; not worth retrying.
+      if (r && r.status !== 409) {
+        const j = (await r.json().catch(() => ({}))) as { error?: string };
+        toast({ tone: "error", title: j.error ?? "A capture couldn't be saved." });
+        return true;
+      }
+      return r?.status === 409;
+    },
+    [slug, toast],
+  );
+
+  const tick = useCallback(
+    async (e: CaptureEngine) => {
+      if (!running.current) return;
+      // A capture that failed to upload (offline) gets one more try first.
+      if (pending.current && (await upload(pending.current))) pending.current = null;
+      const res = await e.capture();
+      if (res.ok) {
+        if (!(await upload(res))) pending.current = res;
+      } else if (res.reason === "blank") {
+        setSkipped((n) => n + 1);
+      }
+    },
+    [upload],
+  );
 
   const begin = async () => {
     setConsentOpen(false);
     try {
-      const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1 }, audio: false });
-      const v = document.createElement("video");
-      v.muted = true;
-      v.playsInline = true;
-      v.srcObject = s;
-      await v.play();
-      video.current = v;
-      setStream(s);
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 1, max: 2 } }, audio: false });
+      const e = new CaptureEngine(s);
+      setEngine(e);
       // The person can end sharing from the browser's own UI at any time.
       s.getVideoTracks()[0]?.addEventListener("ended", () => {
-        setStream(null);
-        if (timer.current) clearInterval(timer.current);
+        e.unschedule();
+        setEngine(null);
         toast({ tone: "info", title: "Screen sharing ended. No more captures will be taken." });
       });
-      setTimeout(() => void capture(), 3000);
-      timer.current = setInterval(() => void capture(), intervalMinutes * 60_000);
+      e.schedule(intervalMinutes * 60_000, () => void tick(e));
     } catch {
       toast({ tone: "info", title: "Screen sharing wasn't started." });
     }
   };
 
-  useEffect(() => () => stream?.getTracks().forEach((t) => t.stop()), [stream]);
+  useEffect(() => () => engine?.stop(), [engine]);
 
-  const active = Boolean(stream);
+  const active = Boolean(engine);
   return (
     <div
       className={cn(
@@ -117,7 +120,7 @@ export function CaptureControl({ slug, intervalMinutes, timerRunning }: { slug: 
           {!supported
             ? "Your browser doesn't support screen sharing here. This is optional."
             : active
-              ? `${timerRunning ? `A frame every ${intervalMinutes} min while your timer runs.` : "Paused: nothing is captured while the timer is stopped or paused."} ${count} saved${last ? `, last at ${last.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}.`
+              ? `${timerRunning ? `A frame every ${intervalMinutes} min while your timer runs.` : "Paused: nothing is captured while the timer is stopped or paused."} ${count} saved${last ? `, last at ${last.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}.${skipped ? ` ${skipped} skipped because the screen was blank.` : ""} For app usage and activity, use the desktop app.`
               : `Your workspace allows captures every ${intervalMinutes} minutes while you track. Nothing is captured unless you share your screen.`}
         </p>
       </div>

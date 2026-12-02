@@ -63,3 +63,44 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm audit --omit=dev --audit-level=high
+
+  layout-audit:
+    name: Layout audit (every page, phone and laptop, light and dark)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # The app connects as a non-superuser owner, like Neon, so Row Level
+      # Security is enforced. Seeding uses the superuser.
+      DATABASE_URL: postgres://owner:owner@127.0.0.1:5432/hp
+      SEED_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/hp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Prepare database
+        run: |
+          psql postgres://postgres:postgres@127.0.0.1:5432/postgres -c "CREATE ROLE owner LOGIN PASSWORD 'owner' CREATEROLE"
+          psql postgres://postgres:postgres@127.0.0.1:5432/postgres -c "CREATE DATABASE hp OWNER owner"
+          psql "$SEED_DATABASE_URL" -c "CREATE EXTENSION btree_gist"
+          npm run db:migrate
+      - run: npm run build:app
+      - run: npx playwright test -c playwright.visual.config.ts audit
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: layout-audit
+          path: test-results/
+          retention-days: 7

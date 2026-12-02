@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, FolderClosed, Search } from "lucide-react";
+import { Floating } from "@/components/ui/floating";
 import { ProjectDot } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import type { ProjectOption } from "./types";
@@ -24,6 +25,8 @@ export function ProjectPicker({
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const listId = useId();
   const selected = projects.find((p) => p.id === value) ?? null;
 
@@ -37,7 +40,10 @@ export function ProjectPicker({
 
   useEffect(() => {
     if (!open) return;
-    const onDoc = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onDoc = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !panel.current?.contains(t)) setOpen(false);
+    };
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, [open]);
@@ -52,6 +58,7 @@ export function ProjectPicker({
   return (
     <div ref={ref} className={cn("relative", className)}>
       <button
+        ref={button}
         type="button"
         disabled={disabled}
         onClick={() => {
@@ -80,7 +87,7 @@ export function ProjectPicker({
         <ChevronDown className="h-4 w-4 shrink-0 text-subtle" />
       </button>
       {open && (
-        <div className="absolute left-0 z-40 mt-1.5 w-[min(340px,90vw)] overflow-hidden rounded-xl border border-line bg-raised shadow-3">
+        <Floating anchor={button} panelRef={panel} className="flex w-[min(340px,calc(100vw-16px))] flex-col overflow-hidden">
           <div className="flex items-center gap-2 border-b border-line px-3">
             <Search className="h-4 w-4 text-subtle" />
             <input
@@ -110,7 +117,7 @@ export function ProjectPicker({
               aria-activedescendant={`${listId}-${active}`}
             />
           </div>
-          <ul id={listId} role="listbox" className="max-h-72 overflow-y-auto p-1">
+          <ul id={listId} role="listbox" className="max-h-72 min-h-0 flex-1 overflow-y-auto p-1">
             {options.map((p, i) => (
               <li
                 key={p?.id ?? "none"}
@@ -131,7 +138,7 @@ export function ProjectPicker({
             ))}
             {options.length === 1 && q && <li className="px-3 py-3 text-sm text-subtle">No projects match &ldquo;{q}&rdquo;.</li>}
           </ul>
-        </div>
+        </Floating>
       )}
     </div>
   );

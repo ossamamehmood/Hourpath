@@ -32,6 +32,7 @@ import { relative } from "@/lib/format";
 import { logoutAction } from "@/app/(auth)/actions";
 import { markNotificationsReadAction } from "@/app/app/actions";
 import { MiniTimer } from "./mini-timer";
+import { TitleClock } from "./title-clock";
 import type { RunningDTO } from "./types";
 
 type Props = {
@@ -140,6 +141,7 @@ export function AppShell(props: Props) {
           </Link>
           <div className="ml-auto flex items-center gap-1.5">
             <MiniTimer running={props.running} serverNow={props.serverNow} currentSlug={slug} />
+            <TitleClock running={props.running} serverNow={props.serverNow} />
             <Notifications slug={slug} items={props.notifications} />
             <UserMenu user={props.user} role={role} />
           </div>

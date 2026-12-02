@@ -27,7 +27,7 @@ export function MiniTimer({ running, serverNow, currentSlug }: { running: Runnin
             {r.projectName}
           </span>
         )}
-        <span className={cn("font-mono tabular text-[13px] font-medium", paused && "text-warning")}>{clock(elapsed(r, t.skew.current))}</span>
+        <span suppressHydrationWarning className={cn("font-mono tabular text-[13px] font-medium", paused && "text-warning")}>{clock(elapsed(r, t.skew.current))}</span>
       </Link>
       <button
         onClick={() => void t.stop()}
