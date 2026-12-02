@@ -144,3 +144,8 @@ export function getDb(): Promise<Database> {
 export function __setDb(db: Database | undefined) {
   globalForDb.__hpDb = db ? Promise.resolve(db) : undefined;
 }
+
+/** False in production until a Postgres database is connected in Vercel. */
+export function isDbConfigured() {
+  return Boolean(process.env.DATABASE_URL) || process.env.NODE_ENV !== "production" || process.env.HP_ALLOW_EPHEMERAL_DB === "1";
+}

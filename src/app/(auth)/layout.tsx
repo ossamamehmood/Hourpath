@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { AuthArt } from "./auth-art";
+import { isDbConfigured } from "@/server/db";
+import { SetupNotice } from "@/components/setup-notice";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -10,7 +12,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <Logo className="text-[15px]" />
         </Link>
         <div className="flex flex-1 items-center">
-          <div className="mx-auto w-full max-w-[380px] py-12">{children}</div>
+          <div className="mx-auto w-full max-w-[380px] py-12">{isDbConfigured() ? children : <SetupNotice />}</div>
         </div>
         <p className="text-xs text-subtle">
           <Link href="/privacy" className="hover:text-fg">Privacy</Link> · <Link href="/terms" className="hover:text-fg">Terms</Link>
