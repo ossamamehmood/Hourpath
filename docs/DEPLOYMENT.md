@@ -1,6 +1,6 @@
 # Deployment
 
-HourPath is deployed with Vercel from GitHub. GitHub is the source of truth.
+HourPath deploys with Vercel from GitHub. GitHub is the source of truth.
 
 ## Current setup
 
@@ -8,39 +8,55 @@ HourPath is deployed with Vercel from GitHub. GitHub is the source of truth.
 |---|---|
 | GitHub repository | `ossamamehmood/Hourpath` |
 | Vercel project | `hourpath` (team: ossamamehmood's projects) |
-| Framework preset | Next.js |
-| Node.js version | 24.x |
-| Root directory | repo root |
-| Build / install / output | Vercel defaults for Next.js |
+| Framework preset / Node | Next.js / 24.x |
 | Production branch | `main` |
-| Production URL | https://hourpath.vercel.app |
-| Custom domains | Not connected yet (`hourpath.com`, `app.hourpath.com` proposed, availability not checked) |
+| Production URL | https://hourpath.vercel.app (no custom domain planned) |
+| Build command | `npm run build` = `node scripts/migrate.mjs && next build` |
+| Cron | `vercel.json`: `/api/cron/retention` daily at 03:17 UTC |
 
 ## How deploys happen
 
-| Event | Deployment |
+| Event | Result |
 |---|---|
-| Push or merge to `main` | Production, aliased to `hourpath.vercel.app` |
-| Push to any other branch | Preview, with a stable `hourpath-git-<branch>-...vercel.app` alias |
-| Pull request | Preview, linked from the PR checks and Vercel bot comment |
+| Push or merge to `main` | Production deploy |
+| Push to another branch | Preview deploy (`hourpath-git-<branch>-…vercel.app`) |
+| Pull request | Preview deploy linked on the PR |
 
-Preview URLs are protected by Vercel Authentication (you must be logged in to Vercel with access to the team). The production domain is public.
-
-## Working rules
-
-1. Branch from `main` (`feat/...`, `fix/...`, `chore/...`).
-2. Push and open a pull request.
-3. Review the preview deployment.
-4. Merge into `main` only when the preview is right. That merge deploys to production.
-5. To undo a bad production deploy, use Instant Rollback in the Vercel dashboard, then fix forward on a branch.
+Preview URLs are protected by Vercel Authentication. The production URL is public.
 
 ## Environment variables
 
-Names are listed in `.env.example`. Real values live only in Vercel:
-Project, Settings, Environment Variables. Set them per environment (Production, Preview, Development).
-`SUPABASE_SERVICE_ROLE_KEY` must never be prefixed with `NEXT_PUBLIC_`.
+| Name | Where | Set by | Purpose |
+|---|---|---|---|
+| `DATABASE_URL` (+ `DATABASE_URL_UNPOOLED`) | all | Neon integration | Postgres connection |
+| `RESEND_API_KEY` | all | Resend integration | Sending email |
+| `EMAIL_FROM` | production | you (optional) | Sender, e.g. `HourPath <hello@yourdomain>` after verifying a domain in Resend |
+| `AUTH_SECRET` | production, preview | set | HMAC for hashed IPs |
+| `SCREENSHOT_ENCRYPTION_KEY` | production, preview | set | AES-256 key for captures. **Never rotate without a migration**: old captures become unreadable |
+| `CRON_SECRET` | production | set | Authorises the daily cron |
+| `NEXT_PUBLIC_APP_URL` | production | set | `https://hourpath.vercel.app`, used in email and share links |
+
+## Database migrations
+
+`scripts/migrate.mjs` runs at the start of every build when `DATABASE_URL` exists. It applies new files in `db/migrations/` in order, inside transactions with an advisory lock, and records them in `hp_migrations`. With Neon's preview branching, previews migrate their own branch, not production.
+
+To add a migration: create `db/migrations/000N_description.sql`, run `npm test` (applies it to PGlite), commit, open a PR, check the preview, merge.
+
+## Working rules
+
+1. Branch from `main`, open a PR, review the preview.
+2. Merge when the preview and checks pass. Merging deploys production.
+3. Bad deploy: Vercel → Deployments → previous deployment → **Instant Rollback**, then fix forward.
+
+## Local development
+
+```bash
+npm install
+npm run dev            # uses an in-process Postgres (PGlite) in .data/ when DATABASE_URL is unset
+```
+
+Emails print their links to the terminal when `RESEND_API_KEY` is unset.
 
 ## Health check
 
-`GET /api/health` returns status, environment, commit SHA and server time.
-The home page footer also shows env, branch and commit, which makes it easy to confirm which build is live.
+`GET /api/health` returns status, environment, commit and server time.
