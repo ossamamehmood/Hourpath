@@ -1,0 +1,195 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import Link from "next/link";
+import { KeyRound, Link2Off } from "lucide-react";
+import { withSystem } from "@/server/db/context";
+import { openPublicReport } from "@/server/services/share";
+import { requestMeta } from "@/server/request";
+import { hmac } from "@/server/crypto";
+import { dayLabel, duration, hours, money, percent } from "@/lib/format";
+import { Logo } from "@/components/brand/logo";
+import { buttonClass } from "@/components/ui/button";
+import { unlockReport } from "./actions";
+import { PrintButton } from "./print-button";
+
+export const metadata: Metadata = {
+  title: "Shared time report",
+  robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
+  referrer: "no-referrer",
+};
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-dvh bg-bg">
+      <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6 print:py-2">
+        <Logo className="text-[14px]" />
+        <span className="eyebrow">Read-only report</span>
+      </header>
+      <main id="main" className="mx-auto max-w-5xl px-6 pb-20">{children}</main>
+    </div>
+  );
+}
+
+function Message({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
+  return (
+    <Shell>
+      <div className="mx-auto max-w-md py-24 text-center">
+        <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl border border-line bg-sunken text-muted">{icon}</div>
+        <h1 className="font-display text-3xl font-semibold">{title}</h1>
+        <p className="mt-2 text-sm text-muted">{body}</p>
+      </div>
+    </Shell>
+  );
+}
+
+export default async function SharedReportPage({ params, searchParams }: PageProps<"/r/[token]">) {
+  const { token } = await params;
+  const { e } = await searchParams;
+  const jar = await cookies();
+  const unlocked = jar.get(`hp_r_${hmac(token).slice(0, 16)}`)?.value === hmac(`unlock:${token}`);
+  const meta = await requestMeta();
+  const state = await withSystem((tx) => openPublicReport(tx, token, { unlocked, ipHash: meta.ipHash, userAgent: meta.userAgent }));
+
+  if (state.status === "not_found") return <Message icon={<Link2Off className="h-6 w-6" />} title="Report not found" body="This link isn't valid. Check you copied all of it, or ask the sender for a new one." />;
+  if (state.status === "revoked") return <Message icon={<Link2Off className="h-6 w-6" />} title="This link was turned off" body="The sender revoked access to this report. Ask them for a new link if you still need it." />;
+  if (state.status === "expired") return <Message icon={<Link2Off className="h-6 w-6" />} title="This link has expired" body="Shared reports can have an expiry date. Ask the sender for a fresh link." />;
+  if (state.status === "password") {
+    return (
+      <Shell>
+        <div className="mx-auto max-w-sm py-20">
+          <div className="mb-5 grid h-12 w-12 place-items-center rounded-xl border border-line bg-sunken text-muted">
+            <KeyRound className="h-5 w-5" />
+          </div>
+          <h1 className="font-display text-3xl font-semibold">{state.title}</h1>
+          <p className="mt-2 text-sm text-muted">From {state.workspaceName}. Enter the password they gave you.</p>
+          <form action={unlockReport.bind(null, token)} className="mt-6 grid gap-3">
+            <label htmlFor="pw" className="text-[13px] font-medium">Password</label>
+            <input id="pw" name="password" type="password" required autoFocus autoComplete="off" className="h-10 rounded-[10px] border border-line-strong bg-raised px-3 text-sm outline-none focus:border-focus" />
+            {e === "pw" && <p role="alert" className="text-xs font-medium text-danger">That password isn&apos;t right.</p>}
+            {e === "limit" && <p role="alert" className="text-xs font-medium text-danger">Too many attempts. Try again in 15 minutes.</p>}
+            <button className={buttonClass("primary", "md")}>View report</button>
+          </form>
+        </div>
+      </Shell>
+    );
+  }
+
+  if (state.status !== "ok") return null;
+  const r = state.report;
+  const maxWeek = Math.max(...r.byWeek.map((w) => w.seconds), 1);
+  return (
+    <Shell>
+      <section className="border-b border-line pb-8 pt-6">
+        <p className="eyebrow">{r.workspaceName} · {r.clientName ?? r.projectName}</p>
+        <h1 className="mt-3 font-display text-[40px] font-semibold leading-[1.05] md:text-[52px]">{r.title}</h1>
+        <p className="mt-3 text-sm text-muted">
+          {dayLabel(r.dateFrom, { month: "long", day: "numeric", year: "numeric" })} to {dayLabel(r.dateTo, { month: "long", day: "numeric", year: "numeric" })}
+          {r.projectName && r.clientName ? ` · ${r.projectName}` : ""}
+        </p>
+        {r.projectDescription && <p className="mt-3 max-w-2xl text-sm">{r.projectDescription}</p>}
+        <div className="mt-5 print:hidden"><PrintButton /></div>
+      </section>
+
+      <section className="grid gap-px overflow-hidden rounded-2xl border border-line bg-[var(--line)] sm:grid-cols-2 lg:grid-cols-4 mt-8" aria-label="Totals">
+        {[
+          ["Total time", duration(r.totals.seconds)],
+          ["Billable", duration(r.totals.billable_seconds)],
+          ["Non-billable", duration(r.totals.seconds - r.totals.billable_seconds)],
+          r.showAmounts ? ["Billable amount", money(r.totals.amount_cents, r.currency)] : ["Billable share", `${percent(r.totals.billable_seconds, r.totals.seconds)}%`],
+        ].map(([l, v]) => (
+          <div key={l} className="bg-raised p-5">
+            <p className="eyebrow">{l}</p>
+            <p className="mt-2 font-display tabular text-[30px] font-semibold leading-none">{v}</p>
+          </div>
+        ))}
+      </section>
+
+      {r.totals.seconds === 0 ? (
+        <p className="py-16 text-center text-sm text-muted">No completed time was recorded in this period.</p>
+      ) : (
+        <div className="mt-10 grid gap-10 lg:grid-cols-[1.2fr_1fr]">
+          <section>
+            <h2 className="text-[15px] font-semibold">By week</h2>
+            <ul className="mt-4 grid gap-3">
+              {r.byWeek.map((w) => (
+                <li key={w.week} className="grid grid-cols-[110px_1fr_70px] items-center gap-3 text-sm">
+                  <span className="text-muted">{dayLabel(w.week, { month: "short", day: "numeric" })}</span>
+                  <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-full bg-sunken" role="img" aria-label={`${hours(w.seconds)} hours, ${hours(w.billable_seconds)} billable`}>
+                    <div style={{ width: `${(w.billable_seconds / maxWeek) * 100}%`, background: "var(--chart-billable)" }} />
+                    <div style={{ width: `${((w.seconds - w.billable_seconds) / maxWeek) * 100}%`, background: "var(--chart-nonbillable)" }} />
+                  </div>
+                  <span className="text-right tabular">{hours(w.seconds)}h</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 flex gap-4 text-xs text-muted">
+              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: "var(--chart-billable)" }} /> Billable</span>
+              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: "var(--chart-nonbillable)" }} /> Non-billable</span>
+            </p>
+          </section>
+          <section>
+            <h2 className="text-[15px] font-semibold">By project</h2>
+            <ul className="mt-4 divide-y divide-[var(--line)] border-y border-line">
+              {r.byProject.map((p) => (
+                <li key={p.name} className="py-3">
+                  <div className="flex justify-between gap-4 text-sm">
+                    <span className="font-medium">{p.name}</span>
+                    <span className="tabular">{hours(p.seconds)}h</span>
+                  </div>
+                  {p.description && <p className="mt-1 text-xs text-muted">{p.description}</p>}
+                </li>
+              ))}
+            </ul>
+            {r.showMembers && r.byMember.length > 0 && (
+              <>
+                <h2 className="mt-8 text-[15px] font-semibold">By person</h2>
+                <ul className="mt-4 divide-y divide-[var(--line)] border-y border-line">
+                  {r.byMember.map((m) => (
+                    <li key={m.name} className="flex justify-between py-2.5 text-sm">
+                      <span>{m.name}</span>
+                      <span className="tabular">{hours(m.seconds)}h</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        </div>
+      )}
+
+      {r.entries.length > 0 && (
+        <section className="mt-12">
+          <h2 className="text-[15px] font-semibold">Daily log</h2>
+          <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-raised">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr className="border-b border-line text-left text-[11.5px] uppercase tracking-[0.06em] text-subtle">
+                  <th className="px-5 py-2.5 font-medium">Date</th>
+                  {r.showMembers && <th className="px-5 py-2.5 font-medium">Person</th>}
+                  <th className="px-5 py-2.5 font-medium">Project</th>
+                  {r.showDescriptions && <th className="px-5 py-2.5 font-medium">Work</th>}
+                  <th className="px-5 py-2.5 text-right font-medium">Hours</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.entries.map((x, i) => (
+                  <tr key={i} className="border-b border-line last:border-b-0">
+                    <td className="whitespace-nowrap px-5 py-2.5 text-muted">{dayLabel(x.day, { month: "short", day: "numeric" })}</td>
+                    {r.showMembers && <td className="px-5 py-2.5">{x.member}</td>}
+                    <td className="px-5 py-2.5">{x.project ?? "—"}</td>
+                    {r.showDescriptions && <td className="px-5 py-2.5 text-muted">{x.description ?? ""}{!x.billable && <span className="ml-2 text-xs text-subtle">(non-billable)</span>}</td>}
+                    <td className="px-5 py-2.5 text-right tabular">{hours(x.seconds)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      <footer className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6 text-xs text-subtle">
+        <span>Times are in {r.workspaceName}&apos;s time zone. This page updates live as time is recorded.</span>
+        <Link href="/" className="hover:text-fg">Made with HourPath</Link>
+      </footer>
+    </Shell>
+  );
+}

@@ -5,6 +5,7 @@ import { findInvitation } from "@/server/services/workspace";
 import { ROLE_LABEL } from "@/lib/roles";
 import { AcceptInviteForm } from "../../forms";
 import { logoutAction } from "../../actions";
+import { serverNow } from "@/server/clock";
 
 export const metadata = { title: "Invitation", robots: { index: false } };
 
@@ -12,7 +13,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
   const { token } = await params;
   const inv = await withSystem((tx) => findInvitation(tx, token));
   const user = await getSessionUser();
-  const invalid = !inv || inv.revoked_at || inv.accepted_at || new Date(inv.expires_at).getTime() < Date.now();
+  const invalid = !inv || inv.revoked_at || inv.accepted_at || new Date(inv.expires_at).getTime() < serverNow();
   if (invalid) {
     return (
       <>

@@ -13,7 +13,7 @@
   --ink-0: #ffffff;
   --ink-25: #fbfbf8;
   --ink-50: #f5f5f0;
-  --ink-100: #ececE5;
+  --ink-100: #ecece5;
   --ink-150: #e2e2da;
   --ink-200: #d4d5cc;
   --ink-300: #b9bab0;
@@ -73,14 +73,17 @@
   --warning-soft: rgb(242 178 62 / 0.18);
   --success: #3f7a12;
   --focus: #3a5bd9;
-  --chart-billable: var(--signal-600);
+  /* Data palette: validated with the dataviz six-check validator (light, #fff).
+     Fixed order; never cycled. See docs/COLOR_AND_TYPOGRAPHY.md. */
+  --chart-1: #7fa313;
+  --chart-2: #2f74d8;
+  --chart-3: #cf8516;
+  --chart-4: #0f9384;
+  --chart-5: #d4512f;
+  --chart-6: #9a5fd0;
+  --chart-billable: var(--chart-1);
   --chart-nonbillable: var(--ink-300);
-  --chart-1: var(--signal-600);
-  --chart-2: var(--tide-500);
-  --chart-3: var(--amber-500);
-  --chart-4: var(--coral-500);
-  --chart-5: var(--sky-500);
-  --chart-6: var(--plum-500);
+  --chart-grid: rgb(11 12 10 / 0.07);
 
   --shadow-1: 0 1px 0 rgb(11 12 10 / 0.04), 0 1px 2px rgb(11 12 10 / 0.06);
   --shadow-2: 0 1px 0 rgb(11 12 10 / 0.04), 0 8px 24px -8px rgb(11 12 10 / 0.16);
@@ -122,10 +125,16 @@
   --warning-soft: rgb(242 178 62 / 0.14);
   --success: var(--signal-400);
   --focus: #8ea6ff;
-  --chart-billable: var(--signal-500);
+  /* Dark data palette: its own validated steps (surface #131411), not a flip. */
+  --chart-1: #88ac15;
+  --chart-2: #4a88ea;
+  --chart-3: #cc8a1c;
+  --chart-4: #1c9c8c;
+  --chart-5: #dd5636;
+  --chart-6: #9d6cd6;
+  --chart-billable: var(--chart-1);
   --chart-nonbillable: var(--ink-600);
-  --chart-1: var(--signal-500);
-  --chart-2: var(--tide-400);
+  --chart-grid: rgb(242 242 236 / 0.07);
   --shadow-1: 0 1px 0 rgb(0 0 0 / 0.4);
   --shadow-2: 0 10px 30px -12px rgb(0 0 0 / 0.7);
   --shadow-3: 0 30px 80px -30px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(242 242 236 / 0.04);

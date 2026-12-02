@@ -1,0 +1,35 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { requireUser } from "@/server/auth/session";
+import { myWorkspaces } from "@/server/pages/context";
+import { Logo } from "@/components/brand/logo";
+import { Panel, PanelHeader } from "@/components/ui/misc";
+import { AccountForms } from "./account-forms";
+
+export const metadata = { title: "Account" };
+
+export default async function AccountPage() {
+  const user = await requireUser("/app/account");
+  const ws = await myWorkspaces(user.id);
+  return (
+    <div className="min-h-dvh bg-bg">
+      <header className="flex items-center justify-between border-b border-line px-6 py-4">
+        <Logo className="text-[14px]" />
+        <Link href={ws.length ? `/app/${ws[0].slug}` : "/app"} className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
+          <ArrowLeft className="h-4 w-4" /> Back to HourPath
+        </Link>
+      </header>
+      <main id="main" className="mx-auto grid max-w-2xl gap-6 px-6 py-10">
+        <div>
+          <p className="eyebrow">Account</p>
+          <h1 className="mt-2 font-display text-[32px] font-semibold">Your account</h1>
+          <p className="mt-1 text-sm text-muted">{user.email}</p>
+        </div>
+        <AccountForms user={{ name: user.name, timezone: user.timezone, theme: user.theme }} />
+        <Panel>
+          <PanelHeader title="Your data" description="Export your time from Reports in any workspace (CSV or PDF). Workspace owners control workspace data; deleting your account removes your personal details and sessions." />
+        </Panel>
+      </main>
+    </div>
+  );
+}

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -16,25 +16,33 @@ function apply(pref: ThemePref) {
   const dark = pref === "dark" || (pref === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   document.documentElement.dataset.pref = pref;
+  window.dispatchEvent(new Event("hp-theme"));
+}
+
+function subscribe(cb: () => void) {
+  const mq = matchMedia("(prefers-color-scheme: dark)");
+  const onSystem = () => {
+    if ((localStorage.getItem(KEY) ?? "system") === "system") apply("system");
+  };
+  mq.addEventListener("change", onSystem);
+  window.addEventListener("hp-theme", cb);
+  return () => {
+    mq.removeEventListener("change", onSystem);
+    window.removeEventListener("hp-theme", cb);
+  };
 }
 
 export function useTheme() {
-  const [pref, setPref] = useState<ThemePref>("system");
-  useEffect(() => {
-    setPref((document.documentElement.dataset.pref as ThemePref) ?? "system");
-    const mq = matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      if ((localStorage.getItem(KEY) ?? "system") === "system") apply("system");
-    };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
+  const pref = useSyncExternalStore(
+    subscribe,
+    () => (document.documentElement.dataset.pref as ThemePref) ?? "system",
+    () => "system" as ThemePref,
+  );
   return {
     pref,
     set(next: ThemePref) {
       localStorage.setItem(KEY, next);
       apply(next);
-      setPref(next);
     },
   };
 }

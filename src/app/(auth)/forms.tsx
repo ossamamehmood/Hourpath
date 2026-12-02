@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useBrowserTimeZone } from "@/lib/use-client-value";
 import { ActionForm } from "@/components/ui/form";
 import { Field, Input, Checkbox } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/button";
@@ -44,8 +45,7 @@ export function LoginForm({ next }: { next?: string }) {
 }
 
 export function SignupForm({ next, invite, email }: { next?: string; invite?: string; email?: string }) {
-  const [tz, setTz] = useState("UTC");
-  useEffect(() => setTz(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"), []);
+  const tz = useBrowserTimeZone();
   return (
     <ActionForm action={signupAction}>
       <input type="hidden" name="next" value={next ?? ""} />
@@ -127,7 +127,7 @@ export function AcceptInviteForm({ token }: { token: string }) {
 
 export function ResendVerificationForm() {
   return (
-    <ActionForm action={async (prev) => resendVerificationAction(prev)} className="gap-2">
+    <ActionForm action={async () => resendVerificationAction()} className="gap-2">
       <SubmitButton variant="secondary" pendingLabel="Sending…">Send a new link</SubmitButton>
     </ActionForm>
   );

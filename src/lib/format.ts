@@ -83,16 +83,27 @@ export function relative(date: Date | string) {
   return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export const PROJECT_COLORS = ["signal", "tide", "amber", "coral", "sky", "plum", "ink"] as const;
+export const PROJECT_COLORS = ["signal", "sky", "amber", "tide", "coral", "plum", "ink"] as const;
 export type ProjectColor = (typeof PROJECT_COLORS)[number];
+/** Project identity colors map onto the validated data palette, in its fixed order. */
 export const PROJECT_COLOR_VAR: Record<string, string> = {
-  signal: "var(--signal-500)",
-  tide: "var(--tide-500)",
-  amber: "var(--amber-500)",
-  coral: "var(--coral-500)",
-  sky: "var(--sky-500)",
-  plum: "var(--plum-500)",
-  ink: "var(--ink-500)",
+  signal: "var(--chart-1)",
+  sky: "var(--chart-2)",
+  amber: "var(--chart-3)",
+  tide: "var(--chart-4)",
+  coral: "var(--chart-5)",
+  plum: "var(--chart-6)",
+  ink: "var(--ink-400)",
+};
+
+export const PROJECT_COLOR_LABEL: Record<string, string> = {
+  signal: "Lime",
+  sky: "Blue",
+  amber: "Amber",
+  tide: "Teal",
+  coral: "Coral",
+  plum: "Violet",
+  ink: "Graphite",
 };
 
 export function initials(name: string) {

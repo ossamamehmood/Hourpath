@@ -84,7 +84,7 @@ export async function resetAction(_: ActionState, fd: FormData): Promise<ActionS
   });
 }
 
-export async function resendVerificationAction(_: ActionState): Promise<ActionState> {
+export async function resendVerificationAction(): Promise<ActionState> {
   return runAction(async () => {
     const user = await getSessionUser();
     if (!user) throw new UserError("Sign in first.");
