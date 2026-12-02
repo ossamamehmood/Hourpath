@@ -1,0 +1,748 @@
+import "server-only";
+import type { Tx } from "../db";
+import { refreshWorkspaceScope } from "../db/context";
+import { can, type Permission, type Role, assignableRoles } from "@/lib/roles";
+import { ForbiddenError, NotFoundError, UserError, fromDbError } from "../errors";
+import { randomToken, sha256 } from "../crypto";
+import { audit } from "./audit";
+import { notify } from "./notifications";
+
+export type Workspace = {
+  id: string;
+  name: string;
+  slug: string;
+  owner_id: string;
+  timezone: string;
+  week_start: number;
+  currency: string;
+  default_rate_cents: number | null;
+  screenshots_enabled: boolean;
+  screenshot_interval_min: number;
+  screenshot_retention_days: number;
+  require_timesheet_approval: boolean;
+};
+
+export type WsCtx = {
+  userId: string;
+  workspace: Workspace;
+  role: Role;
+  clientId: string | null;
+  ipHash?: string;
+};
+
+export function assertCan(ctx: WsCtx, permission: Permission) {
+  if (!can(ctx.role, permission)) throw new ForbiddenError();
+}
+
+export async function loadCtx(tx: Tx, userId: string, slug: string): Promise<WsCtx | null> {
+  const row = await tx.one<Workspace & { role: Role; client_id: string | null }>(
+    `SELECT w.id, w.name, w.slug, w.owner_id, w.timezone, w.week_start, w.currency, w.default_rate_cents,
+            w.screenshots_enabled, w.screenshot_interval_min, w.screenshot_retention_days, w.require_timesheet_approval,
+            m.role, m.client_id
+       FROM workspaces w JOIN memberships m ON m.workspace_id = w.id
+      WHERE w.slug = $1 AND m.user_id = $2 AND m.status = 'active'`,
+    [slug, userId],
+  );
+  if (!row) return null;
+  const { role, client_id, ...workspace } = row;
+  return { userId, workspace, role, clientId: client_id };
+}
+
+export async function listMyWorkspaces(tx: Tx, userId: string) {
+  return tx.q<{ id: string; name: string; slug: string; role: Role }>(
+    `SELECT w.id, w.name, w.slug, m.role
+       FROM workspaces w JOIN memberships m ON m.workspace_id = w.id
+      WHERE m.user_id = $1 AND m.status = 'active'
+      ORDER BY w.created_at`,
+    [userId],
+  );
+}
+
+export function suggestSlug(name: string) {
+  const base = name
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^\w\s-]/g, "")
+    .trim()
+    .replace(/[\s_]+/g, "-")
+    .replace(/-+/g, "-")
+    .slice(0, 40)
+    .replace(/^-|-$/g, "");
+  return base.length >= 3 ? base : `${base || "team"}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export async function createWorkspace(
+  tx: Tx,
+  userId: string,
+  input: { name: string; slug: string; timezone: string; currency: string; weekStart: number },
+) {
+  // Creating a workspace happens before the user is a member of it, so this
+  // one insert runs with the system bypass, then scope is refreshed.
+  await tx.q(`SELECT set_config('hp.bypass', 'on', true)`);
+  try {
+    const ws = await tx.one<{ id: string }>(
+      `INSERT INTO workspaces (name, slug, owner_id, timezone, currency, week_start) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [input.name, input.slug, userId, input.timezone, input.currency, input.weekStart],
+    );
+    await tx.q(`INSERT INTO memberships (workspace_id, user_id, role) VALUES ($1, $2, 'owner')`, [ws!.id, userId]);
+    await audit(tx, { workspaceId: ws!.id, actorId: userId, action: "workspace.created" });
+    await refreshWorkspaceScope(tx, userId);
+    return ws!.id;
+  } catch (err) {
+    throw fromDbError(err) ?? err;
+  }
+}
+
+export async function updateWorkspace(
+  tx: Tx,
+  ctx: WsCtx,
+  input: Partial<{
+    name: string;
+    timezone: string;
+    currency: string;
+    weekStart: number;
+    defaultRateCents: number | null;
+    requireApproval: boolean;
+    screenshotsEnabled: boolean;
+    screenshotIntervalMin: number;
+    screenshotRetentionDays: number;
+  }>,
+) {
+  assertCan(ctx, "workspace.manage");
+  const w = ctx.workspace;
+  const next = {
+    name: input.name ?? w.name,
+    timezone: input.timezone ?? w.timezone,
+    currency: input.currency ?? w.currency,
+    week_start: input.weekStart ?? w.week_start,
+    default_rate_cents: input.defaultRateCents === undefined ? w.default_rate_cents : input.defaultRateCents,
+    require_timesheet_approval: input.requireApproval ?? w.require_timesheet_approval,
+    screenshots_enabled: input.screenshotsEnabled ?? w.screenshots_enabled,
+    screenshot_interval_min: input.screenshotIntervalMin ?? w.screenshot_interval_min,
+    screenshot_retention_days: input.screenshotRetentionDays ?? w.screenshot_retention_days,
+  };
+  await tx.q(
+    `UPDATE workspaces SET name=$2, timezone=$3, currency=$4, week_start=$5, default_rate_cents=$6,
+            require_timesheet_approval=$7, screenshots_enabled=$8, screenshot_interval_min=$9,
+            screenshot_retention_days=$10, updated_at=now()
+      WHERE id=$1`,
+    [
+      w.id,
+      next.name,
+      next.timezone,
+      next.currency,
+      next.week_start,
+      next.default_rate_cents,
+      next.require_timesheet_approval,
+      next.screenshots_enabled,
+      next.screenshot_interval_min,
+      next.screenshot_retention_days,
+    ],
+  );
+  const screenshotChange =
+    next.screenshots_enabled !== w.screenshots_enabled ||
+    next.screenshot_interval_min !== w.screenshot_interval_min ||
+    next.screenshot_retention_days !== w.screenshot_retention_days;
+  await audit(tx, {
+    workspaceId: w.id,
+    actorId: ctx.userId,
+    action: screenshotChange ? "screenshots.settings_changed" : "workspace.updated",
+    metadata: screenshotChange
+      ? { enabled: next.screenshots_enabled, interval: next.screenshot_interval_min, retention: next.screenshot_retention_days }
+      : {},
+  });
+  if (screenshotChange && next.screenshots_enabled !== w.screenshots_enabled) {
+    // Everyone who tracks time is told when capture is switched on or off.
+    const members = await tx.q<{ user_id: string }>(
+      `SELECT user_id FROM memberships WHERE workspace_id = $1 AND status = 'active' AND role <> 'client_viewer' AND user_id <> $2`,
+      [w.id, ctx.userId],
+    );
+    for (const m of members) {
+      await notify(tx, {
+        workspaceId: w.id,
+        userId: m.user_id,
+        kind: "screenshots",
+        title: next.screenshots_enabled
+          ? "Your workspace turned on optional screen capture. Nothing is captured unless you start sharing."
+          : "Screen capture was turned off for this workspace.",
+        href: `/app/${w.slug}/time`,
+      });
+    }
+  }
+}
+
+export async function deleteWorkspace(tx: Tx, ctx: WsCtx, confirmName: string) {
+  assertCan(ctx, "workspace.delete");
+  if (confirmName.trim() !== ctx.workspace.name) throw new UserError("Type the workspace name exactly to confirm.", "confirm");
+  // Audit row goes with the workspace (cascade); log to the global stream first.
+  await tx.q(`SELECT set_config('hp.bypass', 'on', true)`);
+  await audit(tx, {
+    workspaceId: null,
+    actorId: ctx.userId,
+    action: "workspace.deleted",
+    targetType: "workspace",
+    targetId: ctx.workspace.id,
+    metadata: { name: ctx.workspace.name },
+  });
+  await tx.q(`DELETE FROM workspaces WHERE id = $1`, [ctx.workspace.id]);
+  await tx.q(`SELECT set_config('hp.bypass', '', true)`);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Members and invitations                                                    */
+/* ------------------------------------------------------------------------- */
+
+export type MemberRow = {
+  membership_id: string;
+  user_id: string;
+  name: string;
+  email: string;
+  role: Role;
+  status: "active" | "deactivated";
+  rate_cents: number | null;
+  client_id: string | null;
+  client_name: string | null;
+  joined_at: Date;
+};
+
+export async function listMembers(tx: Tx, ctx: WsCtx) {
+  const rows = await tx.q<MemberRow>(
+    `SELECT m.id AS membership_id, u.id AS user_id, u.name, u.email, m.role, m.status, m.rate_cents, m.client_id,
+            c.name AS client_name, m.created_at AS joined_at
+       FROM memberships m JOIN users u ON u.id = m.user_id
+       LEFT JOIN clients c ON c.id = m.client_id
+      WHERE m.workspace_id = $1
+      ORDER BY m.status, CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'manager' THEN 2 WHEN 'lead' THEN 3 ELSE 4 END, u.name`,
+    [ctx.workspace.id],
+  );
+  if (!can(ctx.role, "rates.view")) rows.forEach((r) => (r.rate_cents = null));
+  if (ctx.role === "client_viewer" || ctx.role === "freelancer") {
+    // Restricted roles only see names, not emails.
+    rows.forEach((r) => (r.email = r.user_id === ctx.userId ? r.email : ""));
+  }
+  return rows;
+}
+
+export async function listInvitations(tx: Tx, ctx: WsCtx) {
+  assertCan(ctx, "members.manage");
+  return tx.q<{ id: string; email: string; role: Role; expires_at: Date; created_at: Date; client_name: string | null }>(
+    `SELECT i.id, i.email, i.role, i.expires_at, i.created_at, c.name AS client_name
+       FROM invitations i LEFT JOIN clients c ON c.id = i.client_id
+      WHERE i.workspace_id = $1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL
+      ORDER BY i.created_at DESC`,
+    [ctx.workspace.id],
+  );
+}
+
+export async function createInvitation(tx: Tx, ctx: WsCtx, input: { email: string; role: Role; clientId?: string }) {
+  assertCan(ctx, "members.manage");
+  if (!assignableRoles(ctx.role).includes(input.role)) throw new ForbiddenError("You can't invite someone with that role.");
+  if (input.role === "client_viewer" && !input.clientId) throw new UserError("Choose which client this person can see.", "clientId");
+  if (input.role !== "client_viewer") input.clientId = undefined;
+  const already = await tx.one(
+    `SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.workspace_id = $1 AND u.email = $2`,
+    [ctx.workspace.id, input.email],
+  );
+  if (already) throw new UserError("That person is already in this workspace.", "email");
+  // Replace any open invite for this address.
+  await tx.q(
+    `UPDATE invitations SET revoked_at = now() WHERE workspace_id = $1 AND email = $2 AND accepted_at IS NULL AND revoked_at IS NULL`,
+    [ctx.workspace.id, input.email],
+  );
+  const token = randomToken(32);
+  try {
+    const inv = await tx.one<{ id: string }>(
+      `INSERT INTO invitations (workspace_id, email, role, client_id, token_hash, invited_by, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, now() + interval '7 days') RETURNING id`,
+      [ctx.workspace.id, input.email, input.role, input.clientId ?? null, sha256(token), ctx.userId],
+    );
+    await audit(tx, {
+      workspaceId: ctx.workspace.id,
+      actorId: ctx.userId,
+      action: "member.invited",
+      targetType: "invitation",
+      targetId: inv!.id,
+      metadata: { role: input.role },
+    });
+    return { id: inv!.id, token };
+  } catch (err) {
+    throw fromDbError(err) ?? err;
+  }
+}
+
+export async function revokeInvitation(tx: Tx, ctx: WsCtx, id: string) {
+  assertCan(ctx, "members.manage");
+  const r = await tx.q(
+    `UPDATE invitations SET revoked_at = now() WHERE id = $1 AND workspace_id = $2 AND accepted_at IS NULL RETURNING id`,
+    [id, ctx.workspace.id],
+  );
+  if (!r.length) throw new NotFoundError("Invitation");
+  await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "member.invite_revoked", targetId: id });
+}
+
+/** Look up an invitation by its token (system context: the invitee isn't a member yet). */
+export async function findInvitation(tx: Tx, token: string) {
+  if (!token || token.length > 100) return null;
+  return tx.one<{
+    id: string;
+    workspace_id: string;
+    workspace_name: string;
+    workspace_slug: string;
+    email: string;
+    role: Role;
+    client_id: string | null;
+    inviter_name: string;
+    expires_at: Date;
+    accepted_at: Date | null;
+    revoked_at: Date | null;
+  }>(
+    `SELECT i.id, i.workspace_id, w.name AS workspace_name, w.slug AS workspace_slug, i.email, i.role, i.client_id,
+            u.name AS inviter_name, i.expires_at, i.accepted_at, i.revoked_at
+       FROM invitations i JOIN workspaces w ON w.id = i.workspace_id JOIN users u ON u.id = i.invited_by
+      WHERE i.token_hash = $1`,
+    [sha256(token)],
+  );
+}
+
+/** Must run in system context. */
+export async function acceptInvitation(tx: Tx, token: string, user: { id: string; email: string }) {
+  const inv = await findInvitation(tx, token);
+  if (!inv || inv.revoked_at) throw new UserError("This invitation is no longer valid.");
+  if (inv.accepted_at) throw new UserError("This invitation was already used.");
+  if (new Date(inv.expires_at).getTime() < Date.now()) throw new UserError("This invitation has expired. Ask for a new one.");
+  if (inv.email !== user.email) {
+    throw new UserError(`This invitation is for ${inv.email}. Sign in with that email to accept it.`);
+  }
+  await tx.q(
+    `INSERT INTO memberships (workspace_id, user_id, role, client_id) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (workspace_id, user_id) DO NOTHING`,
+    [inv.workspace_id, user.id, inv.role, inv.client_id],
+  );
+  await tx.q(`UPDATE invitations SET accepted_at = now() WHERE id = $1`, [inv.id]);
+  // Accepting proves control of the mailbox.
+  await tx.q(`UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1`, [user.id]);
+  await audit(tx, { workspaceId: inv.workspace_id, actorId: user.id, action: "member.joined", metadata: { role: inv.role } });
+  const admins = await tx.q<{ user_id: string }>(
+    `SELECT user_id FROM memberships WHERE workspace_id = $1 AND role IN ('owner','admin') AND status = 'active' AND user_id <> $2`,
+    [inv.workspace_id, user.id],
+  );
+  for (const a of admins) {
+    await notify(tx, {
+      workspaceId: inv.workspace_id,
+      userId: a.user_id,
+      kind: "member_joined",
+      title: `${user.email} joined the workspace`,
+      href: `/app/${inv.workspace_slug}/team`,
+    });
+  }
+  return { slug: inv.workspace_slug };
+}
+
+async function memberById(tx: Tx, ctx: WsCtx, membershipId: string) {
+  const m = await tx.one<{ id: string; user_id: string; role: Role; status: string }>(
+    `SELECT id, user_id, role, status FROM memberships WHERE id = $1 AND workspace_id = $2`,
+    [membershipId, ctx.workspace.id],
+  );
+  if (!m) throw new NotFoundError("Member");
+  return m;
+}
+
+export async function updateMember(
+  tx: Tx,
+  ctx: WsCtx,
+  membershipId: string,
+  input: { role?: Role; rateCents?: number | null; clientId?: string | null },
+) {
+  assertCan(ctx, "members.manage");
+  const m = await memberById(tx, ctx, membershipId);
+  if (m.role === "owner") throw new ForbiddenError("The owner's role can't be changed here.");
+  if (input.role && !assignableRoles(ctx.role).includes(input.role)) throw new ForbiddenError();
+  if (ctx.role === "admin" && m.role === "admin" && m.user_id !== ctx.userId && input.role) {
+    throw new ForbiddenError("Only the owner can change another admin's role.");
+  }
+  const role = input.role ?? m.role;
+  const clientId = role === "client_viewer" ? (input.clientId ?? null) : null;
+  if (role === "client_viewer" && !clientId) throw new UserError("Choose which client this person can see.", "clientId");
+  await tx.q(
+    `UPDATE memberships SET role = $3, rate_cents = CASE WHEN $5::boolean THEN $4::integer ELSE rate_cents END, client_id = $6
+      WHERE id = $1 AND workspace_id = $2`,
+    [membershipId, ctx.workspace.id, role, input.rateCents ?? null, input.rateCents !== undefined, clientId],
+  );
+  if (input.role && input.role !== m.role) {
+    await audit(tx, {
+      workspaceId: ctx.workspace.id,
+      actorId: ctx.userId,
+      action: "member.role_changed",
+      targetType: "user",
+      targetId: m.user_id,
+      metadata: { from: m.role, to: input.role },
+    });
+  }
+}
+
+export async function setMemberStatus(tx: Tx, ctx: WsCtx, membershipId: string, status: "active" | "deactivated") {
+  assertCan(ctx, "members.manage");
+  const m = await memberById(tx, ctx, membershipId);
+  if (m.role === "owner") throw new ForbiddenError("The owner can't be deactivated.");
+  if (m.user_id === ctx.userId) throw new UserError("You can't deactivate yourself.");
+  await tx.q(`UPDATE memberships SET status = $3 WHERE id = $1 AND workspace_id = $2`, [membershipId, ctx.workspace.id, status]);
+  if (status === "deactivated") {
+    // Stop any running timer in this workspace so time doesn't keep accruing.
+    await tx.q(
+      `UPDATE time_entries
+          SET ended_at = least(now(), started_at + interval '24 hours'),
+              paused_seconds = paused_seconds + CASE WHEN pause_started_at IS NOT NULL THEN floor(greatest(0, extract(epoch FROM (least(now(), started_at + interval '24 hours') - pause_started_at))))::int ELSE 0 END,
+              pause_started_at = NULL, updated_at = now()
+        WHERE workspace_id = $1 AND user_id = $2 AND ended_at IS NULL AND deleted_at IS NULL`,
+      [ctx.workspace.id, m.user_id],
+    );
+  }
+  await audit(tx, {
+    workspaceId: ctx.workspace.id,
+    actorId: ctx.userId,
+    action: status === "active" ? "member.reactivated" : "member.deactivated",
+    targetType: "user",
+    targetId: m.user_id,
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Clients                                                                    */
+/* ------------------------------------------------------------------------- */
+
+export type ClientRow = {
+  id: string;
+  name: string;
+  contact_name: string | null;
+  contact_email: string | null;
+  notes: string | null;
+  archived_at: Date | null;
+  project_count: number;
+  tracked_seconds: number;
+  billable_seconds: number;
+};
+
+export async function listClients(tx: Tx, ctx: WsCtx, opts: { includeArchived?: boolean } = {}) {
+  const restrict = ctx.role === "client_viewer" ? ctx.clientId : null;
+  return tx.q<ClientRow>(
+    `SELECT c.id, c.name, c.contact_name, c.contact_email, c.notes, c.archived_at,
+            (SELECT count(*)::int FROM projects p WHERE p.client_id = c.id AND p.archived_at IS NULL) AS project_count,
+            coalesce((SELECT sum(${DURATION_SQL("e")})::float8 FROM time_entries e JOIN projects p ON p.id = e.project_id
+                       WHERE p.client_id = c.id AND e.deleted_at IS NULL), 0) AS tracked_seconds,
+            coalesce((SELECT sum(${DURATION_SQL("e")})::float8 FROM time_entries e JOIN projects p ON p.id = e.project_id
+                       WHERE p.client_id = c.id AND e.deleted_at IS NULL AND e.billable), 0) AS billable_seconds
+       FROM clients c
+      WHERE c.workspace_id = $1 AND ($2::boolean OR c.archived_at IS NULL) AND ($3::uuid IS NULL OR c.id = $3)
+      ORDER BY c.archived_at NULLS FIRST, lower(c.name)`,
+    [ctx.workspace.id, Boolean(opts.includeArchived), restrict],
+  );
+}
+
+export async function getClient(tx: Tx, ctx: WsCtx, id: string) {
+  if (ctx.role === "client_viewer" && ctx.clientId !== id) throw new NotFoundError("Client");
+  const c = await tx.one<ClientRow>(
+    `SELECT id, name, contact_name, contact_email, notes, archived_at, 0 AS project_count, 0 AS tracked_seconds, 0 AS billable_seconds
+       FROM clients WHERE id = $1 AND workspace_id = $2`,
+    [id, ctx.workspace.id],
+  );
+  if (!c) throw new NotFoundError("Client");
+  return c;
+}
+
+export async function saveClient(
+  tx: Tx,
+  ctx: WsCtx,
+  input: { id?: string; name: string; contactName?: string | null; contactEmail?: string | null; notes?: string | null },
+) {
+  assertCan(ctx, "clients.manage");
+  if (input.id) {
+    const r = await tx.q(
+      `UPDATE clients SET name=$3, contact_name=$4, contact_email=$5, notes=$6, updated_at=now() WHERE id=$1 AND workspace_id=$2 RETURNING id`,
+      [input.id, ctx.workspace.id, input.name, input.contactName ?? null, input.contactEmail ?? null, input.notes ?? null],
+    );
+    if (!r.length) throw new NotFoundError("Client");
+    await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "client.updated", targetType: "client", targetId: input.id });
+    return input.id;
+  }
+  const c = await tx.one<{ id: string }>(
+    `INSERT INTO clients (workspace_id, name, contact_name, contact_email, notes) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+    [ctx.workspace.id, input.name, input.contactName ?? null, input.contactEmail ?? null, input.notes ?? null],
+  );
+  await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "client.created", targetType: "client", targetId: c!.id });
+  return c!.id;
+}
+
+export async function setClientArchived(tx: Tx, ctx: WsCtx, id: string, archived: boolean) {
+  assertCan(ctx, "clients.manage");
+  const r = await tx.q(
+    `UPDATE clients SET archived_at = CASE WHEN $3::boolean THEN now() ELSE NULL END, updated_at = now() WHERE id=$1 AND workspace_id=$2 RETURNING id`,
+    [id, ctx.workspace.id, archived],
+  );
+  if (!r.length) throw new NotFoundError("Client");
+  await audit(tx, {
+    workspaceId: ctx.workspace.id,
+    actorId: ctx.userId,
+    action: archived ? "client.archived" : "client.restored",
+    targetType: "client",
+    targetId: id,
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Projects                                                                   */
+/* ------------------------------------------------------------------------- */
+
+/** Worked seconds for an entry alias, live for running timers. */
+export const DURATION_SQL = (a: string) =>
+  `greatest(0, extract(epoch FROM (coalesce(${a}.ended_at, now()) - ${a}.started_at)) - ${a}.paused_seconds
+     - CASE WHEN ${a}.pause_started_at IS NOT NULL THEN extract(epoch FROM (now() - ${a}.pause_started_at)) ELSE 0 END)`;
+
+export type ProjectRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  color: string;
+  billable: boolean;
+  rate_cents: number | null;
+  budget_minutes: number | null;
+  budget_cents: number | null;
+  deadline: string | null;
+  visibility: "workspace" | "members";
+  archived_at: Date | null;
+  client_id: string | null;
+  client_name: string | null;
+  tracked_seconds: number;
+  billable_seconds: number;
+  billable_amount_cents: number;
+  member_count: number;
+};
+
+/** Projects this person may track time on or see. */
+function projectAccessSql(ctx: WsCtx, alias = "p") {
+  if (ctx.role === "client_viewer") return `${alias}.client_id = '${ctx.clientId}'::uuid`;
+  if (can(ctx.role, "time.view_all")) return "true";
+  return `(${alias}.visibility = 'workspace' AND '${ctx.role}' <> 'freelancer'
+           OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = ${alias}.id AND pm.user_id = '${ctx.userId}'::uuid))`;
+}
+
+export async function listProjects(tx: Tx, ctx: WsCtx, opts: { includeArchived?: boolean; clientId?: string } = {}) {
+  const rows = await tx.q<ProjectRow>(
+    `SELECT p.id, p.name, p.description, p.color, p.billable, p.rate_cents, p.budget_minutes, p.budget_cents,
+            to_char(p.deadline, 'YYYY-MM-DD') AS deadline, p.visibility, p.archived_at, p.client_id, c.name AS client_name,
+            coalesce(t.tracked, 0)::float8 AS tracked_seconds, coalesce(t.billable, 0)::float8 AS billable_seconds,
+            coalesce(t.amount, 0)::float8 AS billable_amount_cents,
+            (SELECT count(*)::int FROM project_members pm WHERE pm.project_id = p.id) AS member_count
+       FROM projects p
+       LEFT JOIN clients c ON c.id = p.client_id
+       LEFT JOIN LATERAL (
+         SELECT sum(${DURATION_SQL("e")}) AS tracked,
+                sum(${DURATION_SQL("e")}) FILTER (WHERE e.billable) AS billable,
+                sum(${DURATION_SQL("e")} / 3600.0 * coalesce(e.rate_cents, 0)) FILTER (WHERE e.billable) AS amount
+           FROM time_entries e WHERE e.project_id = p.id AND e.deleted_at IS NULL
+       ) t ON true
+      WHERE p.workspace_id = $1 AND ($2::boolean OR p.archived_at IS NULL)
+        AND ($3::uuid IS NULL OR p.client_id = $3) AND ${projectAccessSql(ctx)}
+      ORDER BY p.archived_at NULLS FIRST, lower(p.name)`,
+    [ctx.workspace.id, Boolean(opts.includeArchived), opts.clientId ?? null],
+  );
+  if (!can(ctx.role, "rates.view")) {
+    rows.forEach((r) => {
+      r.rate_cents = null;
+      r.budget_cents = null;
+      r.billable_amount_cents = 0;
+    });
+  }
+  return rows;
+}
+
+export async function getProject(tx: Tx, ctx: WsCtx, id: string) {
+  const [p] = (await listProjects(tx, ctx, { includeArchived: true })).filter((x) => x.id === id);
+  if (!p) throw new NotFoundError("Project");
+  const members = await tx.q<{ user_id: string; name: string }>(
+    `SELECT u.id AS user_id, u.name FROM project_members pm JOIN users u ON u.id = pm.user_id WHERE pm.project_id = $1 ORDER BY u.name`,
+    [id],
+  );
+  return { ...p, members };
+}
+
+export async function assertProjectTrackable(tx: Tx, ctx: WsCtx, projectId: string | null | undefined, taskId?: string | null) {
+  if (!projectId) {
+    if (taskId) throw new UserError("Choose a project for this task.", "taskId");
+    return null;
+  }
+  const p = await tx.one<{ id: string; billable: boolean; rate_cents: number | null; archived_at: Date | null }>(
+    `SELECT p.id, p.billable, p.rate_cents, p.archived_at FROM projects p WHERE p.id = $1 AND p.workspace_id = $2 AND ${projectAccessSql(ctx)}`,
+    [projectId, ctx.workspace.id],
+  );
+  if (!p) throw new NotFoundError("Project");
+  if (p.archived_at) throw new UserError("That project is archived.", "projectId");
+  if (taskId) {
+    const t = await tx.one(`SELECT 1 FROM tasks WHERE id = $1 AND project_id = $2 AND workspace_id = $3`, [taskId, projectId, ctx.workspace.id]);
+    if (!t) throw new NotFoundError("Task");
+  }
+  return p;
+}
+
+export async function saveProject(
+  tx: Tx,
+  ctx: WsCtx,
+  input: {
+    id?: string;
+    name: string;
+    description?: string | null;
+    clientId?: string | null;
+    color: string;
+    billable: boolean;
+    rateCents: number | null;
+    budgetMinutes: number | null;
+    budgetCents: number | null;
+    deadline: string | null;
+    visibility: "workspace" | "members";
+    memberIds?: string[];
+  },
+) {
+  assertCan(ctx, "projects.manage");
+  if (input.clientId) {
+    const c = await tx.one(`SELECT 1 FROM clients WHERE id = $1 AND workspace_id = $2`, [input.clientId, ctx.workspace.id]);
+    if (!c) throw new NotFoundError("Client");
+  }
+  const params = [
+    ctx.workspace.id,
+    input.name,
+    input.description ?? null,
+    input.clientId ?? null,
+    input.color,
+    input.billable,
+    input.rateCents,
+    input.budgetMinutes,
+    input.budgetCents,
+    input.deadline,
+    input.visibility,
+  ];
+  let id = input.id;
+  if (id) {
+    const r = await tx.q(
+      `UPDATE projects SET name=$2, description=$3, client_id=$4, color=$5, billable=$6, rate_cents=$7, budget_minutes=$8,
+              budget_cents=$9, deadline=$10, visibility=$11, updated_at=now()
+        WHERE id=$12 AND workspace_id=$1 RETURNING id`,
+      [...params, id],
+    );
+    if (!r.length) throw new NotFoundError("Project");
+    await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "project.updated", targetType: "project", targetId: id });
+  } else {
+    const p = await tx.one<{ id: string }>(
+      `INSERT INTO projects (workspace_id, name, description, client_id, color, billable, rate_cents, budget_minutes, budget_cents, deadline, visibility)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+      params,
+    );
+    id = p!.id;
+    await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "project.created", targetType: "project", targetId: id });
+  }
+  if (input.memberIds) {
+    const valid = await tx.q<{ user_id: string }>(
+      `SELECT user_id FROM memberships WHERE workspace_id = $1 AND user_id = ANY($2::uuid[]) AND role <> 'client_viewer'`,
+      [ctx.workspace.id, input.memberIds],
+    );
+    await tx.q(`DELETE FROM project_members WHERE project_id = $1`, [id]);
+    for (const v of valid) {
+      await tx.q(`INSERT INTO project_members (workspace_id, project_id, user_id) VALUES ($1,$2,$3)`, [ctx.workspace.id, id, v.user_id]);
+    }
+  }
+  return id;
+}
+
+export async function setProjectArchived(tx: Tx, ctx: WsCtx, id: string, archived: boolean) {
+  assertCan(ctx, "projects.manage");
+  const r = await tx.q(
+    `UPDATE projects SET archived_at = CASE WHEN $3::boolean THEN now() ELSE NULL END, updated_at=now() WHERE id=$1 AND workspace_id=$2 RETURNING id`,
+    [id, ctx.workspace.id, archived],
+  );
+  if (!r.length) throw new NotFoundError("Project");
+  await audit(tx, {
+    workspaceId: ctx.workspace.id,
+    actorId: ctx.userId,
+    action: archived ? "project.archived" : "project.restored",
+    targetType: "project",
+    targetId: id,
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Tasks                                                                      */
+/* ------------------------------------------------------------------------- */
+
+export type TaskRow = {
+  id: string;
+  project_id: string;
+  name: string;
+  status: "open" | "done";
+  assignee_id: string | null;
+  assignee_name: string | null;
+  estimate_minutes: number | null;
+  tracked_seconds: number;
+};
+
+export async function listTasks(tx: Tx, ctx: WsCtx, projectId?: string) {
+  return tx.q<TaskRow>(
+    `SELECT t.id, t.project_id, t.name, t.status, t.assignee_id, u.name AS assignee_name, t.estimate_minutes,
+            coalesce((SELECT sum(${DURATION_SQL("e")}) FROM time_entries e WHERE e.task_id = t.id AND e.deleted_at IS NULL), 0)::float8 AS tracked_seconds
+       FROM tasks t JOIN projects p ON p.id = t.project_id LEFT JOIN users u ON u.id = t.assignee_id
+      WHERE t.workspace_id = $1 AND ($2::uuid IS NULL OR t.project_id = $2) AND p.archived_at IS NULL AND ${projectAccessSql(ctx)}
+      ORDER BY t.status, t.created_at`,
+    [ctx.workspace.id, projectId ?? null],
+  );
+}
+
+export async function saveTask(
+  tx: Tx,
+  ctx: WsCtx,
+  input: { id?: string; projectId: string; name: string; assigneeId?: string | null; estimateMinutes?: number | null; status?: "open" | "done" },
+) {
+  assertCan(ctx, "tasks.manage");
+  const p = await tx.one(`SELECT 1 FROM projects WHERE id = $1 AND workspace_id = $2`, [input.projectId, ctx.workspace.id]);
+  if (!p) throw new NotFoundError("Project");
+  if (input.assigneeId) {
+    const m = await tx.one(`SELECT 1 FROM memberships WHERE workspace_id=$1 AND user_id=$2 AND role <> 'client_viewer'`, [
+      ctx.workspace.id,
+      input.assigneeId,
+    ]);
+    if (!m) throw new UserError("That person isn't in this workspace.", "assigneeId");
+  }
+  if (input.id) {
+    const r = await tx.q(
+      `UPDATE tasks SET name=$3, assignee_id=$4, estimate_minutes=$5, status=coalesce($6, status), updated_at=now()
+        WHERE id=$1 AND workspace_id=$2 RETURNING id`,
+      [input.id, ctx.workspace.id, input.name, input.assigneeId ?? null, input.estimateMinutes ?? null, input.status ?? null],
+    );
+    if (!r.length) throw new NotFoundError("Task");
+    return input.id;
+  }
+  const t = await tx.one<{ id: string }>(
+    `INSERT INTO tasks (workspace_id, project_id, name, assignee_id, estimate_minutes) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+    [ctx.workspace.id, input.projectId, input.name, input.assigneeId ?? null, input.estimateMinutes ?? null],
+  );
+  if (input.assigneeId && input.assigneeId !== ctx.userId) {
+    await notify(tx, {
+      workspaceId: ctx.workspace.id,
+      userId: input.assigneeId,
+      kind: "task_assigned",
+      title: `New task: ${input.name}`,
+      href: `/app/${ctx.workspace.slug}/projects/${input.projectId}`,
+    });
+  }
+  return t!.id;
+}
+
+export async function setTaskStatus(tx: Tx, ctx: WsCtx, id: string, status: "open" | "done") {
+  // Assignees may tick off their own tasks.
+  const t = await tx.one<{ assignee_id: string | null }>(`SELECT assignee_id FROM tasks WHERE id=$1 AND workspace_id=$2`, [id, ctx.workspace.id]);
+  if (!t) throw new NotFoundError("Task");
+  if (!can(ctx.role, "tasks.manage") && t.assignee_id !== ctx.userId) throw new ForbiddenError();
+  await tx.q(`UPDATE tasks SET status=$3, updated_at=now() WHERE id=$1 AND workspace_id=$2`, [id, ctx.workspace.id, status]);
+}
+
+export async function deleteTask(tx: Tx, ctx: WsCtx, id: string) {
+  assertCan(ctx, "tasks.manage");
+  const r = await tx.q(`DELETE FROM tasks WHERE id=$1 AND workspace_id=$2 RETURNING id`, [id, ctx.workspace.id]);
+  if (!r.length) throw new NotFoundError("Task");
+}
