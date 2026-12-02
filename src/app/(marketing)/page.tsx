@@ -40,9 +40,10 @@ const COMPARE: { row: string; hp: string | boolean; sheet: string | boolean; mon
   { row: "Budgets and deadlines per project", hp: true, sheet: "Manual formulas", monitor: "Often add-on" },
   { row: "Weekly timesheet approval", hp: true, sheet: false, monitor: true },
   { row: "Read-only client report links", hp: true, sheet: "Email attachments", monitor: "Varies" },
-  { row: "Keystroke or URL logging", hp: "Never", sheet: false, monitor: "Common" },
-  { row: "Screen capture", hp: "Opt-in, visible, per session", sheet: false, monitor: "Often always-on" },
-  { row: "Install required", hp: "No, it's a website", sheet: false, monitor: "Usually a desktop agent" },
+  { row: "Logging what you type or the sites you visit", hp: "Never", sheet: false, monitor: "Common" },
+  { row: "Activity levels and app names", hp: "Optional, counts only", sheet: false, monitor: "Always on" },
+  { row: "Screenshots", hp: "Off unless a workspace turns them on", sheet: false, monitor: "Often always-on" },
+  { row: "Install required", hp: "No. Optional Windows app", sheet: false, monitor: "Usually a desktop agent" },
 ];
 
 function Cell({ v }: { v: string | boolean }) {
@@ -52,10 +53,10 @@ function Cell({ v }: { v: string | boolean }) {
 }
 
 const FAQ = [
-  ["Do I need to install anything?", "No. HourPath runs in the browser on desktop and mobile. There's no desktop agent and no extension."],
+  ["Do I need to install anything?", "No. HourPath runs in the browser on desktop and mobile. If your team wants the timer in the Windows tray, or screenshots and activity levels that keep working while you're in other apps, there's an optional Windows app."],
   [
     "Can HourPath take screenshots of my team?",
-    "Only if a workspace admin turns on optional capture and a person chooses to share their screen in their own browser. The browser shows that it's sharing the whole time, captures only happen while that person's timer runs, and they can stop at any moment. A website can't silently capture a desktop, and we wouldn't want it to.",
+    "Only if a workspace admin turns screenshots on, and only while that person's timer is running. In the browser, each person shares their screen through the browser's own prompt. In the Windows app, the app shows what it records before tracking starts. Either way, people see every screenshot of themselves and can delete any 10-minute block if the workspace allows it.",
   ],
   ["What happens if I close the tab while a timer runs?", "Nothing is lost. The timer lives on our server, not in your tab. Reopen HourPath on any device and it's still running."],
   ["Can a client see other clients' work?", "No. Each client link is scoped to one client or project and a date range, with an unguessable address, an optional password and an expiry date. You can revoke it at any time."],
@@ -156,8 +157,8 @@ export default function HomePage() {
             <div>
               <Heading>Visibility, not surveillance.</Heading>
               <Lede>
-                HourPath records what people choose to track. It never logs keystrokes, reads what you type, or follows the sites you visit. Optional screen capture is off by default,
-                visible while it runs, and deletable by the person captured.
+                HourPath records what people choose to track. It never logs what you type or the sites you visit. Screenshots, activity levels and app names are off by default, set
+                per workspace, shown to the person being tracked, and only collected while their timer runs.
               </Lede>
               <p className="mt-6 text-[14px] text-muted">
                 Every workspace is isolated at the database level, permissions are checked on the server, and sensitive changes are written to an activity log.
@@ -255,7 +256,10 @@ export default function HomePage() {
             <Link href="/signup" className="inline-flex h-14 items-center justify-center rounded-2xl bg-[var(--ink-950)] px-8 text-[16px] font-medium text-[var(--ink-50)] transition hover:opacity-90 active:scale-[0.98]">
               Start tracking free
             </Link>
-            <p className="text-[13px] text-[color-mix(in_oklab,var(--ink-950)_70%,transparent)]">Set up in about a minute.</p>
+            <p className="text-[13px] text-[color-mix(in_oklab,var(--ink-950)_70%,transparent)]">
+              Set up in about a minute. Prefer an app?{" "}
+              <Link href="/download" className="font-medium underline underline-offset-4">Download for Windows</Link>
+            </p>
           </div>
         </div>
       </section>

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.0 (December 3, 2026)
+
+HourPath 1.0: the Windows app, and the website ready for it (phases 6 and 7 of the 1.0 plan).
+
+### Added
+
+- HourPath for Windows (`desktop/`), built with Tauri 2: the timer in the tray, sign-in by browser approval or email and password, screenshots of every screen at random times, activity levels (counts only), app names, an idle prompt (keep the time, remove it and keep going, or remove it and stop), an offline queue, start with Windows, and an update check. Its own theme, light and dark.
+- `/download`: what the app does, how to install it (including the one-time SmartScreen warning) and exactly what it records.
+- Download links in the footer, the closing call to action, Account → Desktop apps and the Timeline.
+- `GET /api/v1/me` returns `pausedAt`, so a paused timer shows the right time everywhere.
+- GitHub Actions builds, tests, lints, silently installs and launches the app on Windows for every change, and publishes tagged releases.
+
+### Changed
+
+- Homepage, FAQ and privacy policy now describe the Windows app honestly: activity, apps and window titles are optional and off by default, and window titles can include web page titles.
+- Screenshots of the same screen must be at least half an interval apart (was the interval less 30 seconds), to fit the app's random timing.
+
+### Fixed
+
+- Pages with animation (homepage, sign-in art, charts) threw React hydration error #418 for anyone with "reduce motion" turned on.
+
 ## 0.7.0 (December 2, 2026)
 
 Phase 5 of the 1.0 plan: the server side of the desktop app.

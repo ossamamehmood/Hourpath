@@ -13,7 +13,7 @@ export const THUMB_MAX_BYTES = 60_000;
  * Stores one browser screen capture. Accepted only when:
  *  - the workspace has capture enabled
  *  - the uploader has a timer running in this workspace and it isn't paused
- *  - the previous capture is older than (interval - 30s), so a script can't flood it
+ *  - the previous capture of the same screen is at least half an interval old, so a script can't flood it
  * Images are encrypted with AES-256-GCM before they reach the database.
  */
 export async function storeScreenshot(
@@ -60,9 +60,10 @@ export async function storeScreenshot(
       );
   if (!entry) throw new UserError(late ? "No tracked time at that moment." : "Captures are only saved while your timer is running.");
   if (entry.paused) throw new UserError("Captures are not saved while the timer is paused.");
-  // One capture per screen per interval (with 30 seconds of slack), so a
-  // script can't flood the workspace.
-  const gap = ctx.workspace.screenshot_interval_min * 60 - 30;
+  // Captures of the same screen must be at least half an interval apart. That
+  // leaves room for the desktop app's random timing (gaps of 60-140% of the
+  // interval) while capping any client at two per interval.
+  const gap = Math.max(30, Math.floor((ctx.workspace.screenshot_interval_min * 60) / 2));
   const recent = await tx.one(
     `SELECT 1 FROM screenshots WHERE user_id = $1 AND workspace_id = $2 AND screen_index = $5
         AND captured_at > coalesce($3::timestamptz, now()) - make_interval(secs => $4)

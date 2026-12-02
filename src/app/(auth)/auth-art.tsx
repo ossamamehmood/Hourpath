@@ -1,12 +1,13 @@
 "use client";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReduceMotion } from "@/lib/use-client-value";
 
 /**
  * The auth side panel: a single route line that draws itself through three
  * work sessions and ends on the lime "now" node. Same language as the logo.
  */
 export function AuthArt() {
-  const reduce = useReducedMotion();
+  const reduce = useReduceMotion();
   const draw = reduce ? {} : { initial: { pathLength: 0 }, animate: { pathLength: 1 } };
   return (
     <aside aria-hidden className="relative hidden overflow-hidden bg-ink-950 lg:block" data-theme="dark">

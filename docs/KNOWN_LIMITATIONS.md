@@ -17,7 +17,7 @@ Honest list of what isn't done or isn't possible in this release.
 - No two-factor authentication, SSO or SCIM.
 - No invoicing (reports export to CSV/PDF for your invoicing tool).
 - No integrations (calendar, Slack, Jira, accounting) and no public API or webhooks.
-- No idle detection or reminders to start a timer.
+- Idle detection is in the Windows app only; there are no reminders to start a timer.
 - No ownership transfer UI (owner must delete shared workspaces before deleting their account).
 - Timesheet approvals are weekly only.
 - Entries count on the day they start; an overnight entry isn't split across days.
@@ -28,11 +28,17 @@ Honest list of what isn't done or isn't possible in this release.
 
 ## Browser capture limits
 
-See `SCREENSHOT_AND_MONITORING_LIMITATIONS.md`: permission each session, not on phones, background tab throttling, no app/URL tracking. Full desktop monitoring would need a separate native app, which is out of scope.
+See `SCREENSHOT_AND_MONITORING_LIMITATIONS.md`: permission each session, not on phones, background tab throttling. Activity levels, app names and captures that keep running in other apps need the Windows app.
+
+## Windows app
+
+- Windows 10 and 11 (64-bit) only so far.
+- Not code-signed yet, so SmartScreen warns on first install (More info, then Run anyway). Fix: buy a code-signing certificate and add it to the release workflow.
+- Updates aren't automatic: the app checks GitHub Releases on request and links to the new installer.
+- Timer actions need a connection (the timer lives on the server). Screenshots and activity are queued offline.
 
 ## Engineering
 
-- No Content-Security-Policy header yet (other security headers are set).
 - Rate limiting is per fixed window in Postgres (fine at this scale; move to a dedicated store if traffic grows).
 - Cross-browser e2e runs only in Chrome so far; no automated accessibility audit yet.
 - PDF export uses standard fonts (Latin characters only; others become "?").

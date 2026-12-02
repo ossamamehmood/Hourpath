@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReduceMotion } from "@/lib/use-client-value";
 import { CircleDollarSign, Play, Square } from "lucide-react";
 import { clock, duration } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -18,7 +19,7 @@ type Entry = { id: number; desc: string; project: (typeof PROJECTS)[number]; sec
  * Speed is 60x so a "minute" of demo time passes every second.
  */
 export function TimerDemo() {
-  const reduce = useReducedMotion();
+  const reduce = useReduceMotion();
   const [desc, setDesc] = useState("Homepage wireframes");
   const [project, setProject] = useState(PROJECTS[0]);
   const [billable, setBillable] = useState(true);

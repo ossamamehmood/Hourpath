@@ -74,3 +74,14 @@ free Neon plan allows 10 branches in total, including `main`.
   branches). `main` is never selected by that action.
 - If a preview fails with "Resource provisioning failed", the branch limit
   has been reached: clean up as above.
+
+## Check the live version after every release
+
+GitHub sometimes delivers a push notification to Vercel late. On December 2, a delayed notification for an older commit deployed after a newer one and quietly put production back a version. After each merge, open `/api/health` and check `commit` is the merge commit. If it isn't, redeploy that commit (Vercel → Deployments, or the API with `gitSource.sha`).
+
+## Releasing the Windows app
+
+1. Bump the version in `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/tauri.conf.json` and `src/lib/desktop.ts`.
+2. Merge to `main` and wait for the "Desktop app" workflow to pass.
+3. Tag the merge commit `desktop-vX.Y.Z` and push the tag. The workflow publishes `HourPath-Setup-x64.exe` and `SHA256SUMS.txt` to GitHub Releases, and `/download` always points at the latest one.
+

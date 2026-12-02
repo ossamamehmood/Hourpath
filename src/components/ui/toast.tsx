@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReduceMotion } from "@/lib/use-client-value";
 import { Check, CircleAlert, X } from "lucide-react";
 
 type Toast = { id: number; tone: "success" | "error" | "info"; title: string; body?: string };
@@ -15,7 +16,7 @@ export function useToast() {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([]);
   const seq = useRef(0);
-  const reduce = useReducedMotion();
+  const reduce = useReduceMotion();
   const dismiss = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), []);
   const toast = useCallback(
     (t: Omit<Toast, "id">) => {

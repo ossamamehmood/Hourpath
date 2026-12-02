@@ -87,6 +87,9 @@ test("every page is free of layout glitches", async ({ page }) => {
   const SHARE_TOKEN = await seed(slug);
 
   const pages = [
+    `/`,
+    `/download`,
+    `/privacy`,
     `/app/${slug}`,
     `/app/${slug}/time`,
     `/app/${slug}/timesheets`,

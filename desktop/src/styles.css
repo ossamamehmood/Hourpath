@@ -1,0 +1,556 @@
+@font-face {
+  font-family: "Bricolage";
+  src: url("./assets/fonts/BricolageGrotesque-opsz.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: block;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("./assets/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("./assets/fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+
+/* Same palette as hourpath.vercel.app. Dark first: a tray app sits next to the clock. */
+:root {
+  --ink-0: #ffffff;
+  --ink-50: #f5f5f0;
+  --ink-100: #ecece5;
+  --ink-200: #d4d5cc;
+  --ink-300: #b9bab0;
+  --ink-400: #93958b;
+  --ink-500: #6d6f66;
+  --ink-600: #4d4f48;
+  --ink-700: #34362f;
+  --ink-800: #22241f;
+  --ink-850: #1a1b17;
+  --ink-900: #131411;
+  --ink-950: #0b0c0a;
+  --signal: #c3ea3b;
+  --signal-hover: #d3f65e;
+  --signal-text-dark: #c3ea3b;
+  --signal-text-light: #4f630c;
+  --tide: #2bb5a4;
+  --amber: #f2b23e;
+  --danger: #ef7656;
+
+  --bg: var(--ink-950);
+  --raised: var(--ink-900);
+  --sunken: #070806;
+  --fg: #f2f2ec;
+  --muted: var(--ink-300);
+  --subtle: var(--ink-400);
+  --line: rgb(242 242 236 / 0.09);
+  --line-strong: rgb(242 242 236 / 0.18);
+  --accent-text: var(--signal-text-dark);
+  --focus: #8aa2ff;
+  --shadow: 0 18px 50px rgb(0 0 0 / 0.45);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: var(--ink-50);
+    --raised: var(--ink-0);
+    --sunken: var(--ink-100);
+    --fg: var(--ink-950);
+    --muted: var(--ink-600);
+    --subtle: var(--ink-500);
+    --line: rgb(11 12 10 / 0.1);
+    --line-strong: rgb(11 12 10 / 0.2);
+    --accent-text: var(--signal-text-light);
+    --danger: #c8381b;
+    --focus: #3a5bd9;
+    --shadow: 0 18px 50px rgb(11 12 10 / 0.14);
+    color-scheme: light;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.45 "Geist", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+input,
+select,
+textarea {
+  user-select: text;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.app {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+}
+
+/* Header ------------------------------------------------------------------ */
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 650 15px/1 "Bricolage", "Geist", sans-serif;
+  letter-spacing: -0.02em;
+}
+.brand svg {
+  width: 22px;
+  height: 22px;
+}
+.conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--subtle);
+}
+.conn i {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--tide);
+}
+.conn.off i {
+  background: var(--amber);
+}
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--raised);
+  color: var(--fg);
+}
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.body {
+  overflow-y: auto;
+  padding: 4px 16px 16px;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--subtle);
+}
+.link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line-strong);
+}
+.link:hover {
+  color: var(--fg);
+}
+
+/* Type ---------------------------------------------------------------------- */
+h1 {
+  margin: 0;
+  font: 650 26px/1.1 "Bricolage", "Geist", sans-serif;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+h2 {
+  margin: 0;
+  font: 600 15px/1.3 "Geist", sans-serif;
+}
+p {
+  margin: 0;
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 12.5px;
+}
+
+/* Surfaces and controls ------------------------------------------------- */
+.card {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+}
+.field {
+  display: grid;
+  gap: 6px;
+}
+.field label {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.input,
+.select {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--sunken);
+  outline: none;
+}
+.input:focus,
+.select:focus {
+  border-color: var(--focus);
+}
+.select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 17px, calc(100% - 12px) 17px;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 32px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, transform 0.1s;
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.btn.primary {
+  background: var(--signal);
+  color: var(--ink-950);
+}
+.btn.primary:hover:not(:disabled) {
+  background: var(--signal-hover);
+}
+.btn.secondary {
+  background: transparent;
+  border-color: var(--line-strong);
+}
+.btn.secondary:hover:not(:disabled) {
+  background: var(--raised);
+}
+.btn.danger {
+  background: transparent;
+  border-color: color-mix(in oklab, var(--danger) 50%, transparent);
+  color: var(--danger);
+}
+.btn.lg {
+  height: 48px;
+  font-size: 15px;
+}
+.btn.block {
+  width: 100%;
+}
+.btn svg {
+  width: 16px;
+  height: 16px;
+}
+.row {
+  display: flex;
+  gap: 8px;
+}
+.row > * {
+  flex: 1;
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--subtle);
+  font-size: 12px;
+}
+.or::before,
+.or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.alert {
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  border: 1px solid color-mix(in oklab, var(--danger) 35%, transparent);
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.alert.info {
+  border-color: var(--line-strong);
+  background: var(--raised);
+}
+.alert button {
+  margin-left: auto;
+}
+
+/* The timer --------------------------------------------------------------- */
+.timer {
+  display: grid;
+  gap: 14px;
+  padding: 18px 16px 16px;
+}
+.timer .what {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 550;
+}
+.timer .what span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 99px;
+  background: var(--ink-500);
+}
+.clock {
+  font: 500 54px/1 "Geist Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+.clock.paused {
+  color: var(--muted);
+}
+/* The 10-minute slot: the unit everything in HourPath is counted in. */
+.slot {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+}
+.slot i {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+  position: relative;
+}
+.slot i b {
+  position: absolute;
+  inset: 0;
+  background: var(--signal);
+  transform-origin: left;
+}
+.slot-caption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--subtle);
+  margin-top: -6px;
+}
+
+/* What's recorded --------------------------------------------------------- */
+.rec {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+}
+.rec-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.rec-item svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--accent-text);
+}
+.rec-item.off {
+  color: var(--subtle);
+}
+.rec-item.off svg {
+  color: var(--subtle);
+}
+.rec-item small {
+  margin-left: auto;
+  color: var(--subtle);
+  font-size: 12px;
+}
+
+/* Sign-in code ----------------------------------------------------------- */
+.code {
+  font: 500 34px/1 "Geist Mono", ui-monospace, monospace;
+  letter-spacing: 0.16em;
+  text-align: center;
+  padding: 22px 0;
+  user-select: text;
+}
+
+/* Overlays ---------------------------------------------------------------- */
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.55);
+  display: grid;
+  align-items: end;
+  padding: 12px;
+  z-index: 10;
+  animation: fade 0.15s ease-out;
+}
+.sheet {
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+  box-shadow: var(--shadow);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  animation: rise 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+.switch input {
+  appearance: none;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border-radius: 99px;
+  background: var(--line-strong);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.switch input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 99px;
+  background: var(--ink-0);
+  transition: transform 0.15s;
+}
+.switch input:checked {
+  background: var(--signal);
+}
+.switch input:checked::after {
+  transform: translateX(16px);
+  background: var(--ink-950);
+}
+.divider {
+  height: 1px;
+  background: var(--line);
+  margin: 2px 0;
+}
+.center {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+.spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--signal);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}

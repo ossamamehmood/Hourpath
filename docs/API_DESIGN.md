@@ -52,7 +52,7 @@ Used by the HourPath desktop app. Bearer tokens only: these endpoints never read
 
 | Method & path | Body | Result |
 |---|---|---|
-| `GET /api/v1/me` | | `{ user, deviceId, workspaces: [{ slug, name, role, canTrack, policy: { screenshots, screenshotIntervalMin, activity, apps, windowTitles } }], running, serverTime }` |
+| `GET /api/v1/me` | | `{ user, deviceId, workspaces: [{ slug, name, role, canTrack, policy: { screenshots, screenshotIntervalMin, activity, apps, windowTitles } }], running: { id, workspaceSlug, projectId, projectName, projectColor, taskId, description, startedAt, paused, pausedAt, pausedSeconds } \| null, serverTime }` |
 | `GET /api/v1/w/{ws}/projects` | | `{ projects: [{ id, name, color, clientName, billable, tasks: [{ id, name }] }] }` |
 | `POST /api/v1/w/{ws}/timer` | `{ action: "start", projectId?, taskId?, description?, billable?, clientRequestId, switch? }` | 201 `{ id, duplicate }`; 409 if another timer runs and `switch` isn't set |
 | | `{ action: "stop", endAt? }` | `{ stopped, id?, capped? }`. `endAt` (within the last day) stops at that moment, to drop idle time |
@@ -65,7 +65,7 @@ Rules the server enforces, whatever the app sends:
 
 - Activity and apps are stored only when the workspace turned them on, only for slots with tracked time, and only as counts. Window titles are dropped unless the workspace allows them. `activeSeconds` is capped at the slot's tracked seconds, and activity % is worked out on the server.
 - Sending a slot again replaces it, so an offline queue can retry safely. Slots must be on a 10-minute boundary, in the past and at most 7 days old. A deleted slot can't be sent back.
-- Screenshots: one per screen per interval (with 30 seconds of slack). Live uploads need a running, unpaused timer; uploads from the offline queue (`capturedAt` up to 24 hours ago) need an entry that covered that moment.
+- Screenshots: captures of the same screen must be at least half the workspace's interval apart (the app aims for one per interval at random times). Live uploads need a running, unpaused timer; uploads from the offline queue (`capturedAt` up to 24 hours ago) need an entry that covered that moment.
 - 1,200 requests per hour per device.
 
 ## Errors

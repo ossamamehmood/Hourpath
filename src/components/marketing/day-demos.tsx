@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { animate, motion, useInView, useReducedMotion } from "motion/react";
+import { animate, motion, useInView } from "motion/react";
+import { useReduceMotion } from "@/lib/use-client-value";
 import { Check, Copy, KeyRound, Link2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 
@@ -37,7 +38,7 @@ const LANES = [
 export function Lanes() {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-20% 0px" });
-  const reduce = useReducedMotion();
+  const reduce = useReduceMotion();
   const play = inView || reduce;
   return (
     <div ref={ref} className="rounded-[22px] border border-line bg-raised p-5 shadow-[0_30px_60px_-36px_rgb(11_12_10/0.35)] sm:p-6">
@@ -142,7 +143,7 @@ export function TeamNow() {
         })}
       </ul>
       <p className="border-t border-line bg-sunken px-5 py-3 text-[12.5px] text-muted">
-        Managers see what people choose to track. Not keystrokes, not screens, not browsing.
+        Managers see what people choose to track. Never what they type or browse.
       </p>
     </div>
   );
@@ -160,7 +161,7 @@ const WEEK = [
 
 function CountUp({ to, decimals = 1, run }: { to: number; decimals?: number; run: boolean }) {
   const [v, setV] = useState(0);
-  const reduce = useReducedMotion();
+  const reduce = useReduceMotion();
   useEffect(() => {
     if (!run || reduce) return;
     const c = animate(0, to, { duration: 1.4, ease: EASE, onUpdate: setV });

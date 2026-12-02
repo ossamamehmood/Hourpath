@@ -79,3 +79,12 @@ Neon keeps point-in-time history for the database (window depends on the Neon pl
 ## Known gaps
 
 See `KNOWN_LIMITATIONS.md` (no 2FA/SSO yet, CSP allows inline scripts, email deliverability depends on a verified domain).
+
+## Windows app
+
+- The device token lives in Windows Credential Manager, and every network call is made from Rust. The window's JavaScript never sees the token, and the window may only call the app's own commands (Tauri capability `core:default`, strict CSP, frozen prototypes).
+- Links the window can open are limited to pages on the HourPath server and the GitHub releases page.
+- The keyboard hook counts key-down events and never reads the key code. Nothing typed is stored or sent.
+- Signing out revokes the token on the server and deletes anything still queued on disk.
+- Releases are built only by GitHub Actions from a tagged commit and published with a SHA-256 checksum. They aren't code-signed yet (see KNOWN_LIMITATIONS).
+
