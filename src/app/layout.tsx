@@ -22,8 +22,9 @@ export const metadata: Metadata = {
     url: siteUrl,
     title: "HourPath: see the path every hour takes",
     description: "Project time tracking for agencies, studios and remote teams.",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "HourPath: Every hour has a path." }],
   },
-  twitter: { card: "summary_large_image", title: "HourPath", description: "Project time tracking for agencies, studios and remote teams." },
+  twitter: { card: "summary_large_image", title: "HourPath", description: "Project time tracking for agencies, studios and remote teams.", images: ["/og.png"] },
   manifest: "/manifest.webmanifest",
 };
 
