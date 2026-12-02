@@ -1,8 +1,10 @@
 name: Desktop app
 
-# Builds and tests HourPath for Windows. Pushing a tag like desktop-v1.0.0
-# publishes the installer to GitHub Releases.
+# Builds and tests HourPath for Windows. Publishing a GitHub release whose tag
+# is like desktop-v1.0.0 (or pushing such a tag) attaches the installer to it.
 on:
+  release:
+    types: [published]
   push:
     branches: ["**"]
     paths: ["desktop/**", ".github/workflows/desktop.yml"]
@@ -92,7 +94,7 @@ jobs:
         with:
           name: HourPath-Windows
           path: out
-      - name: Create the release
+      - name: Create the release, or attach to the one just published
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -105,5 +107,10 @@ jobs:
 
           Windows may show "Windows protected your PC" because the installer isn't code-signed yet. Click **More info**, then **Run anyway**. You can check the file matches this release with \`SHA256SUMS.txt\`.
           NOTES
-          gh release create "$TAG" out/HourPath-Setup-x64.exe out/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --title "HourPath for Windows ${VERSION}" --notes-file notes.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/HourPath-Setup-x64.exe out/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "HourPath for Windows ${VERSION}" --notes-file notes.md
+          else
+            gh release create "$TAG" out/HourPath-Setup-x64.exe out/SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" --title "HourPath for Windows ${VERSION}" --notes-file notes.md
+          fi
