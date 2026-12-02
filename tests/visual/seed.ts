@@ -66,6 +66,9 @@ export async function signUpAndCreateWorkspace(page: Page, owner: Owner): Promis
 }
 
 /** Seeds the workspace and returns the token of its sample client link. */
+/** A fixed, readable code for the /device approval screen. */
+export const DEVICE_CODE = "HPDX-4K7M";
+
 export async function seed(slug: string): Promise<string> {
   const SHARE_TOKEN = "sampleShareToken_" + randomUUID().replace(/-/g, "");
   const sql = postgres(process.env.SEED_DATABASE_URL!, { prepare: false, onnotice: () => {} });
@@ -178,6 +181,16 @@ export async function seed(slug: string): Promise<string> {
                                show_members, show_descriptions, show_amounts, created_by, show_activity, show_apps)
       VALUES (${ws.id}, 'Harbor & Pine: progress report', ${createHash("sha256").update(SHARE_TOKEN).digest("hex")},
               ${SHARE_TOKEN.slice(-4)}, ${clientIds[0]}, now()::date - 13, now()::date, true, true, true, ${ws.owner_id}, true, true)`;
+
+    // Two signed-in desktop apps, and a pending browser-approval code.
+    await sql`
+      INSERT INTO device_tokens (user_id, name, platform, app_version, token_hash, last_seen_at)
+      VALUES (${ws.owner_id}, 'Studio workstation', 'windows', '1.0.0', ${"seed-a-" + slug}, now() - interval '3 minutes'),
+             (${ws.owner_id}, 'Travel laptop (Surface)', 'windows', '1.0.0', ${"seed-b-" + slug}, now() - interval '2 days')`;
+    await sql`
+      INSERT INTO device_codes (code_hash, user_code, device_name, platform, expires_at)
+      VALUES (${"seed-code-" + slug}, ${DEVICE_CODE}, 'Studio workstation', 'windows', now() + interval '1 hour')
+      ON CONFLICT (user_code) DO UPDATE SET expires_at = excluded.expires_at, approved_at = NULL, consumed_at = NULL`;
   } finally {
     await sql.end();
   }

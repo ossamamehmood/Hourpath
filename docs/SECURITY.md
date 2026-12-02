@@ -13,6 +13,8 @@
 - Sessions: 32-byte random token in an `HttpOnly; Secure; SameSite=Lax` `__Host-` cookie; only its SHA-256 is stored; 30-day sliding expiry; revoked on password reset or change; "sign out other devices".
 - Email tokens (verify 24h, reset 1h): random, hashed, single use; issuing a new one invalidates the old.
 - Reset and login responses don't reveal whether an account exists.
+- Desktop app tokens: `hpd_` plus 32 random bytes, only the SHA-256 stored, bearer-only (the `/api/v1` endpoints never read cookies, so they can't be reached by CSRF, and send no CORS headers). They don't expire on their own so a tracker can run offline for weeks, but are revoked from Account → Devices, by signing out in the app, by a password reset, or by deleting the account. Password sign-in in the app shares the website's login rate limits.
+- Browser approval for the desktop app: a secret 32-byte device code (hashed) plus a short code for people (8 characters from an alphabet without look-alikes) that expires in 10 minutes. Approval needs a signed-in browser session and shows the device name, and the code is spent the moment a token is issued, so it can't be used twice. Declining burns it.
 
 ## Authorization
 
@@ -29,7 +31,7 @@ Role matrix in `src/lib/roles.ts`, enforced in services (`assertCan`). The UI on
 
 ## Rate limiting
 
-Postgres-backed fixed windows: sign-up 8/h per IP; login 10/15min per account and 30/15min per IP; password reset 4/h per account and 10/h per IP; verification resend 5/h; share-link password 10/15min per IP and 60/h per link; captures 40/h.
+Postgres-backed fixed windows: sign-up 8/h per IP; login 10/15min per account and 30/15min per IP; password reset 4/h per account and 10/h per IP; verification resend 5/h; share-link password 10/15min per IP and 60/h per link; captures 40/h; desktop code requests 20/h per IP, approvals 20/h per person, API calls 1,200/h per device.
 
 ## Client links
 

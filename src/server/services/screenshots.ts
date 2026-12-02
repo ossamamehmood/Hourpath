@@ -19,23 +19,55 @@ export const THUMB_MAX_BYTES = 60_000;
 export async function storeScreenshot(
   tx: Tx,
   ctx: WsCtx,
-  input: { bytes: Buffer; mime: "image/jpeg" | "image/webp"; width: number; height: number; thumb?: Buffer | null },
+  input: {
+    bytes: Buffer;
+    mime: "image/jpeg" | "image/webp";
+    width: number;
+    height: number;
+    thumb?: Buffer | null;
+    /** Desktop app only. Browser captures are always "now" on screen 0. */
+    source?: "web" | "desktop";
+    screenIndex?: number;
+    /** When the desktop app took it, for uploads from its offline queue (up to 24 hours late). */
+    capturedAt?: Date | null;
+  },
 ) {
+  const source = input.source ?? "web";
+  const screenIndex = Math.max(0, Math.min(15, Math.trunc(input.screenIndex ?? 0)));
+  const late = input.capturedAt && Date.now() - input.capturedAt.getTime() > 60_000 ? input.capturedAt : null;
+  if (input.capturedAt) {
+    const t = input.capturedAt.getTime();
+    if (Number.isNaN(t) || t > Date.now() + 60_000 || Date.now() - t > 86_400_000) throw new UserError("Capture time is out of range.");
+  }
   if (!ctx.workspace.screenshots_enabled) throw new ForbiddenError("Screen capture is turned off for this workspace.");
   if (!can(ctx.role, "time.track")) throw new ForbiddenError();
   if (input.bytes.length === 0 || input.bytes.length > MAX_BYTES) throw new UserError("Capture is too large.");
   if (input.width > 4096 || input.height > 4096 || input.width < 16 || input.height < 16) throw new UserError("Unexpected image size.");
-  const entry = await tx.one<{ id: string; paused: boolean }>(
-    `SELECT id, (pause_started_at IS NOT NULL) AS paused FROM time_entries
-      WHERE user_id = $1 AND workspace_id = $2 AND ended_at IS NULL AND deleted_at IS NULL`,
-    [ctx.userId, ctx.workspace.id],
-  );
-  if (!entry) throw new UserError("Captures are only saved while your timer is running.");
+  // Live captures need a running, unpaused timer. Late ones (offline queue)
+  // need an entry that covered the moment they were taken.
+  const entry = late
+    ? await tx.one<{ id: string; paused: boolean }>(
+        `SELECT id, false AS paused FROM time_entries
+          WHERE user_id = $1 AND workspace_id = $2 AND deleted_at IS NULL
+            AND started_at <= $3 AND coalesce(ended_at, now()) >= $3
+          ORDER BY started_at DESC LIMIT 1`,
+        [ctx.userId, ctx.workspace.id, late],
+      )
+    : await tx.one<{ id: string; paused: boolean }>(
+        `SELECT id, (pause_started_at IS NOT NULL) AS paused FROM time_entries
+          WHERE user_id = $1 AND workspace_id = $2 AND ended_at IS NULL AND deleted_at IS NULL`,
+        [ctx.userId, ctx.workspace.id],
+      );
+  if (!entry) throw new UserError(late ? "No tracked time at that moment." : "Captures are only saved while your timer is running.");
   if (entry.paused) throw new UserError("Captures are not saved while the timer is paused.");
+  // One capture per screen per interval (with 30 seconds of slack), so a
+  // script can't flood the workspace.
+  const gap = ctx.workspace.screenshot_interval_min * 60 - 30;
   const recent = await tx.one(
-    `SELECT 1 FROM screenshots WHERE user_id = $1 AND workspace_id = $2
-        AND captured_at > now() - make_interval(secs => $3)`,
-    [ctx.userId, ctx.workspace.id, ctx.workspace.screenshot_interval_min * 60 - 30],
+    `SELECT 1 FROM screenshots WHERE user_id = $1 AND workspace_id = $2 AND screen_index = $5
+        AND captured_at > coalesce($3::timestamptz, now()) - make_interval(secs => $4)
+        AND captured_at < coalesce($3::timestamptz, now()) + make_interval(secs => $4)`,
+    [ctx.userId, ctx.workspace.id, late, gap, screenIndex],
   );
   if (recent) throw new UserError("Too soon since the last capture.");
 
@@ -43,9 +75,12 @@ export async function storeScreenshot(
   const sealed = seal(input.bytes, `${ctx.workspace.id}:${id}`);
   const thumb = input.thumb && input.thumb.length <= THUMB_MAX_BYTES ? seal(input.thumb, `${ctx.workspace.id}:${id}:thumb`) : null;
   await tx.q(
-    `INSERT INTO screenshots (id, workspace_id, user_id, time_entry_id, mime, width, height, bytes, data, thumb, slot_start, source)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, to_timestamp(floor(extract(epoch FROM now()) / 600) * 600), 'web')`,
-    [id, ctx.workspace.id, ctx.userId, entry.id, input.mime, input.width, input.height, input.bytes.length, sealed, thumb],
+    `INSERT INTO screenshots (id, workspace_id, user_id, time_entry_id, mime, width, height, bytes, data, thumb,
+                              captured_at, slot_start, source, screen_index)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, coalesce($11::timestamptz, now()),
+             to_timestamp(floor(extract(epoch FROM coalesce($11::timestamptz, now())) / 600) * 600), $12, $13)`,
+    [id, ctx.workspace.id, ctx.userId, entry.id, input.mime, input.width, input.height, input.bytes.length, sealed, thumb,
+     late, source, screenIndex],
   );
   // Retention runs opportunistically on every write, plus the daily cron.
   await tx.q(

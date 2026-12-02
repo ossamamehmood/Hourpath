@@ -6,12 +6,25 @@ import { Logo } from "@/components/brand/logo";
 import { Panel, PanelHeader } from "@/components/ui/misc";
 import { AvatarUploader } from "@/components/app/avatar-uploader";
 import { AccountForms } from "./account-forms";
+import { DevicesPanel } from "./devices-panel";
+import { listDevices } from "@/server/services/devices";
+import { serverNow } from "@/server/clock";
 
 export const metadata = { title: "Account" };
 
 export default async function AccountPage() {
   const user = await requireUser("/app/account");
-  const ws = await myWorkspaces(user.id);
+  const [ws, devices] = await Promise.all([myWorkspaces(user.id), listDevices(user.id)]);
+  const now = serverNow();
+  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  const ago = (d: Date | null) => {
+    if (!d) return "never";
+    const mins = Math.round((now - new Date(d).getTime()) / 60_000);
+    if (mins < 2) return "just now";
+    if (mins < 60) return rtf.format(-mins, "minute");
+    if (mins < 48 * 60) return rtf.format(-Math.round(mins / 60), "hour");
+    return rtf.format(-Math.round(mins / 1440), "day");
+  };
   return (
     <div className="min-h-dvh bg-bg">
       <header className="flex items-center justify-between border-b border-line px-6 py-4">
@@ -32,6 +45,16 @@ export default async function AccountPage() {
             <AvatarUploader userId={user.id} name={user.name} version={user.avatarVersion} />
           </div>
         </Panel>
+        <DevicesPanel
+          devices={devices.map((d) => ({
+            id: d.id,
+            name: d.name,
+            platform: d.platform,
+            appVersion: d.app_version,
+            lastSeen: ago(d.last_seen_at),
+            created: new Date(d.created_at).toISOString(),
+          }))}
+        />
         <AccountForms user={{ name: user.name, timezone: user.timezone, theme: user.theme }} />
         <Panel>
           <PanelHeader title="Your data" description="Export your time from Reports in any workspace (CSV or PDF). Workspace owners control workspace data; deleting your account removes your personal details and sessions." />

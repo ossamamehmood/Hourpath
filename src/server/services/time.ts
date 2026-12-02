@@ -136,28 +136,32 @@ export async function startTimer(tx: Tx, ctx: WsCtx, input: StartInput) {
 }
 
 /** Stops an entry owned by userId. Caps runaway timers at 24 hours. */
-async function stopEntry(tx: Tx, userId: string, entryId: string) {
+async function stopEntry(tx: Tx, userId: string, entryId: string, endAt: Date | null = null) {
+  // endAt (optional, in the past) lets the desktop app drop idle time: "stop at 14:05, when you went idle".
   return tx.one<{ id: string; capped: boolean }>(
     `UPDATE time_entries
         SET paused_seconds = paused_seconds + CASE WHEN pause_started_at IS NOT NULL
-                               THEN floor(greatest(0, extract(epoch FROM (least(now(), started_at + interval '24 hours') - pause_started_at))))::int ELSE 0 END,
+                               THEN floor(greatest(0, extract(epoch FROM (least(now(), started_at + interval '24 hours', coalesce($3::timestamptz, now())) - pause_started_at))))::int ELSE 0 END,
             pause_started_at = NULL,
-            ended_at = greatest(started_at + interval '1 second', date_trunc('second', least(now(), started_at + interval '24 hours'))),
+            ended_at = greatest(started_at + interval '1 second',
+                                date_trunc('second', least(now(), started_at + interval '24 hours', coalesce($3::timestamptz, now())))),
             updated_at = now()
       WHERE id = $1 AND user_id = $2 AND ended_at IS NULL
       RETURNING id, (now() > started_at + interval '24 hours') AS capped`,
-    [entryId, userId],
+    [entryId, userId, endAt],
   );
 }
 
-export async function stopTimer(tx: Tx, ctx: WsCtx) {
+export async function stopTimer(tx: Tx, ctx: WsCtx, opts: { endAt?: Date | null } = {}) {
+  const endAt = opts.endAt ?? null;
+  if (endAt && (Number.isNaN(endAt.getTime()) || Date.now() - endAt.getTime() > 86_400_000)) throw new UserError("Pick a stop time within the last day.");
   const running = await tx.one<{ id: string; workspace_id: string }>(
     `SELECT id, workspace_id FROM time_entries WHERE user_id = $1 AND ended_at IS NULL AND deleted_at IS NULL FOR UPDATE`,
     [ctx.userId],
   );
   // Stopping when nothing runs is a no-op, so a retried stop is harmless.
   if (!running) return { stopped: false as const };
-  const r = await stopEntry(tx, ctx.userId, running.id);
+  const r = await stopEntry(tx, ctx.userId, running.id, endAt);
   return { stopped: true as const, id: running.id, capped: Boolean(r?.capped) };
 }
 
