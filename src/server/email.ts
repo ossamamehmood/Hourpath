@@ -2,6 +2,11 @@ import "server-only";
 
 type Email = { to: string; subject: string; heading: string; body: string; cta?: { label: string; href: string } };
 
+/** True when real emails can go out (Resend connected). */
+export function isEmailConfigured() {
+  return Boolean(process.env.RESEND_API_KEY);
+}
+
 export type SendResult = { ok: true; id?: string; devLink?: string } | { ok: false; reason: string };
 
 function render({ heading, body, cta }: Email) {
