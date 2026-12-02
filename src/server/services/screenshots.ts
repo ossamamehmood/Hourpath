@@ -7,6 +7,7 @@ import { audit } from "./audit";
 import type { WsCtx } from "./workspace";
 
 const MAX_BYTES = 600_000;
+export const THUMB_MAX_BYTES = 60_000;
 
 /**
  * Stores one browser screen capture. Accepted only when:
@@ -18,7 +19,7 @@ const MAX_BYTES = 600_000;
 export async function storeScreenshot(
   tx: Tx,
   ctx: WsCtx,
-  input: { bytes: Buffer; mime: "image/jpeg" | "image/webp"; width: number; height: number },
+  input: { bytes: Buffer; mime: "image/jpeg" | "image/webp"; width: number; height: number; thumb?: Buffer | null },
 ) {
   if (!ctx.workspace.screenshots_enabled) throw new ForbiddenError("Screen capture is turned off for this workspace.");
   if (!can(ctx.role, "time.track")) throw new ForbiddenError();
@@ -40,10 +41,11 @@ export async function storeScreenshot(
 
   const id = crypto.randomUUID();
   const sealed = seal(input.bytes, `${ctx.workspace.id}:${id}`);
+  const thumb = input.thumb && input.thumb.length <= THUMB_MAX_BYTES ? seal(input.thumb, `${ctx.workspace.id}:${id}:thumb`) : null;
   await tx.q(
-    `INSERT INTO screenshots (id, workspace_id, user_id, time_entry_id, mime, width, height, bytes, data)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-    [id, ctx.workspace.id, ctx.userId, entry.id, input.mime, input.width, input.height, input.bytes.length, sealed],
+    `INSERT INTO screenshots (id, workspace_id, user_id, time_entry_id, mime, width, height, bytes, data, thumb, slot_start, source)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, to_timestamp(floor(extract(epoch FROM now()) / 600) * 600), 'web')`,
+    [id, ctx.workspace.id, ctx.userId, entry.id, input.mime, input.width, input.height, input.bytes.length, sealed, thumb],
   );
   // Retention runs opportunistically on every write, plus the daily cron.
   await tx.q(
@@ -67,13 +69,15 @@ export async function listScreenshots(tx: Tx, ctx: WsCtx, opts: { userId?: strin
   );
 }
 
-export async function readScreenshot(tx: Tx, ctx: WsCtx, id: string) {
-  const s = await tx.one<{ user_id: string; mime: string; data: Buffer | Uint8Array }>(
-    `SELECT user_id, mime, data FROM screenshots WHERE id = $1 AND workspace_id = $2`,
+/** One screenshot, decrypted. variant "thumb" returns the small preview when there is one. */
+export async function readScreenshot(tx: Tx, ctx: WsCtx, id: string, variant: "full" | "thumb" = "full") {
+  const s = await tx.one<{ user_id: string; mime: string; data: Buffer | Uint8Array; thumb: Buffer | Uint8Array | null }>(
+    `SELECT user_id, mime, data, ${variant === "thumb" ? "thumb" : "NULL::bytea AS thumb"} FROM screenshots WHERE id = $1 AND workspace_id = $2`,
     [id, ctx.workspace.id],
   );
   if (!s) throw new NotFoundError("Screenshot");
   if (s.user_id !== ctx.userId && !can(ctx.role, "screenshots.view_all")) throw new NotFoundError("Screenshot");
+  if (variant === "thumb" && s.thumb) return { mime: "image/webp", body: open(s.thumb, `${ctx.workspace.id}:${id}:thumb`) };
   return { mime: s.mime, body: open(s.data, `${ctx.workspace.id}:${id}`) };
 }
 

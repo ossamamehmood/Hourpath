@@ -212,7 +212,7 @@ function validateRange(startedAt: Date, endedAt: Date) {
   if (endedAt.getTime() > Date.now() + 5 * 60_000) throw new UserError("Entries can't end in the future.", "endedAt");
 }
 
-async function assertWeekOpen(tx: Tx, ctx: WsCtx, userId: string, at: Date) {
+export async function assertWeekOpen(tx: Tx, ctx: WsCtx, userId: string, at: Date) {
   if (can(ctx.role, "time.edit_all")) return; // managers can still correct approved weeks
   const locked = await tx.one(
     `SELECT 1 FROM timesheet_approvals a JOIN workspaces w ON w.id = a.workspace_id

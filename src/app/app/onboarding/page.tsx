@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { requireUser } from "@/server/auth/session";
 import { myWorkspaces } from "@/server/pages/context";
+import { AvatarUploader } from "@/components/app/avatar-uploader";
 import { OnboardingForm } from "./onboarding-form";
 
 export const metadata = { title: "Set up your workspace" };
@@ -48,6 +49,11 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/app/o
               </li>
             ))}
           </ol>
+          <div className="mt-10 max-w-md rounded-2xl border border-line bg-raised p-5">
+            <p className="text-sm font-medium">Your photo (optional)</p>
+            <p className="mb-4 mt-0.5 text-xs text-muted">Teammates see it next to your time. You can change it later in Account.</p>
+            <AvatarUploader userId={user.id} name={user.name} version={user.avatarVersion} size={56} />
+          </div>
         </section>
         <section className="rounded-2xl border border-line bg-raised p-6 shadow-2 sm:p-8">
           <OnboardingForm suggestedName={`${first}'s Studio`} />

@@ -31,6 +31,7 @@ export type AuditAction =
   | "project.restored"
   | "time.edited_for_other"
   | "time.deleted_for_other"
+  | "time.slot_deleted"
   | "timesheet.submitted"
   | "timesheet.approved"
   | "timesheet.rejected"

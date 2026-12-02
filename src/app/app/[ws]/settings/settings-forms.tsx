@@ -16,6 +16,10 @@ type W = {
   screenshotsEnabled: boolean;
   interval: number;
   retention: number;
+  trackActivity: boolean;
+  trackApps: boolean;
+  trackWindowTitles: boolean;
+  allowSlotDelete: boolean;
 };
 
 export function GeneralForm({ slug, w }: { slug: string; w: W }) {
@@ -66,7 +70,7 @@ export function CaptureForm({ slug, w }: { slug: string; w: W }) {
         name="enabled"
         defaultChecked={w.screenshotsEnabled}
         label="Allow optional screen capture"
-        hint="People who track time can choose to share their screen while their timer runs. Nobody is captured without starting it themselves, and everyone is notified when this changes."
+        hint="The desktop app takes a screenshot of each screen at a random moment in every capture interval. In the browser, people choose to share their screen."
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Capture every" name="interval">
@@ -88,7 +92,31 @@ export function CaptureForm({ slug, w }: { slug: string; w: W }) {
           )}
         </Field>
       </div>
-      <div><SubmitButton pendingLabel="Saving…">Save capture policy</SubmitButton></div>
+      <Switch
+        name="activity"
+        defaultChecked={w.trackActivity}
+        label="Record activity levels"
+        hint="The desktop app counts keyboard and mouse use in each 10-minute slot and shows it as a percentage. It never records which keys or what was typed."
+      />
+      <Switch
+        name="apps"
+        defaultChecked={w.trackApps}
+        label="Record which apps are used"
+        hint="The desktop app notes the app in front, so the Timeline can show time per app."
+      />
+      <Switch
+        name="windowTitles"
+        defaultChecked={w.trackWindowTitles}
+        label="Include window titles"
+        hint="Titles can contain document names or email subjects. Only kept when app recording is on."
+      />
+      <Switch
+        name="slotDelete"
+        defaultChecked={w.allowSlotDelete}
+        label="Let people delete their own 10-minute slots"
+        hint="Removes that time with its screenshot and activity. Managers can always delete slots, and every deletion is logged."
+      />
+      <div><SubmitButton pendingLabel="Saving…">Save tracking policy</SubmitButton></div>
     </ActionForm>
   );
 }

@@ -27,7 +27,7 @@ export function CaptureControl({ slug, intervalMinutes, timerRunning }: { slug: 
   const [last, setLast] = useState<Date | null>(null);
   const [count, setCount] = useState(0);
   const [skipped, setSkipped] = useState(0);
-  const pending = useRef<{ blob: Blob; width: number; height: number } | null>(null);
+  const pending = useRef<{ blob: Blob; thumb: Blob | null; width: number; height: number } | null>(null);
   const running = useRef(timerRunning);
   useEffect(() => {
     running.current = timerRunning;
@@ -40,9 +40,10 @@ export function CaptureControl({ slug, intervalMinutes, timerRunning }: { slug: 
   }, [engine]);
 
   const upload = useCallback(
-    async (shot: { blob: Blob; width: number; height: number }) => {
+    async (shot: { blob: Blob; thumb: Blob | null; width: number; height: number }) => {
       const fd = new FormData();
       fd.append("image", shot.blob, shot.blob.type === "image/webp" ? "capture.webp" : "capture.jpg");
+      if (shot.thumb) fd.append("thumb", shot.thumb, "thumb.webp");
       fd.append("width", String(shot.width));
       fd.append("height", String(shot.height));
       const r = await fetch(`/api/w/${slug}/captures`, { method: "POST", body: fd }).catch(() => null);
@@ -124,8 +125,8 @@ export function CaptureControl({ slug, intervalMinutes, timerRunning }: { slug: 
               : `Your workspace allows captures every ${intervalMinutes} minutes while you track. Nothing is captured unless you share your screen.`}
         </p>
       </div>
-      <Link href={`/app/${slug}/captures`} className="text-xs text-muted underline-offset-4 hover:text-fg hover:underline">
-        Your captures
+      <Link href={`/app/${slug}/timeline`} className="text-xs text-muted underline-offset-4 hover:text-fg hover:underline">
+        Your timeline
       </Link>
       {supported &&
         (active ? (

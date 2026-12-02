@@ -188,8 +188,8 @@ export async function dashboard(tx: Tx, ctx: WsCtx) {
     : [];
 
   const team = teamView
-    ? await tx.q<{ user_id: string; name: string; week_seconds: number; billable_seconds: number; last_entry_at: Date | null }>(
-        `SELECT m.user_id, u.name,
+    ? await tx.q<{ user_id: string; name: string; avatar_updated_at: Date | null; week_seconds: number; billable_seconds: number; last_entry_at: Date | null }>(
+        `SELECT m.user_id, u.name, u.avatar_updated_at,
                 coalesce(sum(${DURATION_SQL("e")}) FILTER (WHERE e.id IS NOT NULL), 0)::float8 AS week_seconds,
                 coalesce(sum(${DURATION_SQL("e")}) FILTER (WHERE e.billable), 0)::float8 AS billable_seconds,
                 max(e.started_at) AS last_entry_at
@@ -198,7 +198,7 @@ export async function dashboard(tx: Tx, ctx: WsCtx) {
                 AND (e.started_at AT TIME ZONE w.timezone)::date >=
                     (now() AT TIME ZONE w.timezone)::date - ((extract(dow FROM (now() AT TIME ZONE w.timezone))::int - w.week_start + 7) % 7)
           WHERE m.workspace_id = $1 AND m.status = 'active' AND m.role <> 'client_viewer'
-          GROUP BY m.user_id, u.name ORDER BY 3 DESC, u.name`,
+          GROUP BY m.user_id, u.name, u.avatar_updated_at ORDER BY 4 DESC, u.name`,
         [ws],
       )
     : [];

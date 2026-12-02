@@ -20,6 +20,10 @@ export default async function SettingsPage({ params }: PageProps<"/app/[ws]/sett
     screenshotsEnabled: w.screenshots_enabled,
     interval: w.screenshot_interval_min,
     retention: w.screenshot_retention_days,
+    trackActivity: w.track_activity,
+    trackApps: w.track_apps,
+    trackWindowTitles: w.track_window_titles,
+    allowSlotDelete: w.allow_slot_delete,
   };
   return (
     <div className="grid max-w-3xl gap-6">
@@ -32,8 +36,8 @@ export default async function SettingsPage({ params }: PageProps<"/app/[ws]/sett
       </Panel>
       <Panel>
         <PanelHeader
-          title="Screen capture"
-          description="Optional and consent-based. A website can only capture a screen the person chooses to share, and the browser shows that it's sharing. HourPath never records keystrokes, typed text or browsing history."
+          title="Tracking"
+          description="What HourPath records while someone's timer runs. Everyone is told when this changes. HourPath never records which keys are pressed, typed text or browsing history."
         />
         <div className="px-5 pb-5">
           {isVaultConfigured() ? <CaptureForm slug={ws} w={values} /> : <p className="text-sm text-warning">Screen capture needs an encryption key configured on the server before it can be turned on.</p>}

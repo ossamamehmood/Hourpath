@@ -42,18 +42,41 @@ export function ProjectDot({ color, className }: { color?: string | null; classN
   );
 }
 
-export function Avatar({ name, size = 28, className }: { name: string; size?: number; className?: string }) {
+/** Avatar URL with a version so a new photo replaces the cached one. */
+export function avatarSrc(userId: string, version: number | string) {
+  return `/api/users/${userId}/avatar?v=${typeof version === "number" ? version : Date.parse(version)}`;
+}
+
+export function Avatar({
+  name,
+  size = 28,
+  className,
+  userId,
+  version,
+}: {
+  name: string;
+  size?: number;
+  className?: string;
+  /** With a version (the photo's update time), shows the person's photo over their initials. */
+  userId?: string;
+  version?: number | string | Date | null;
+}) {
   // Deterministic tint per name, from the data palette.
   const palette = ["var(--signal-300)", "var(--tide-300)", "#f7d79a", "#f6b9a8", "#bcd5ff", "#dcc6f7"];
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const v = version instanceof Date ? version.getTime() : version;
   return (
     <span
       aria-hidden
-      className={cn("inline-grid shrink-0 place-items-center rounded-full font-medium text-ink-950", className)}
+      className={cn("relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full font-medium text-ink-950", className)}
       style={{ width: size, height: size, background: palette[h % palette.length], fontSize: size * 0.38 }}
     >
       {initials(name) || "?"}
+      {userId && v ? (
+        // eslint-disable-next-line @next/next/no-img-element -- private, auth-checked image; not for the image optimizer
+        <img src={avatarSrc(userId, v)} alt="" width={size} height={size} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+      ) : null}
     </span>
   );
 }

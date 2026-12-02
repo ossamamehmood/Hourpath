@@ -56,6 +56,7 @@ export default async function TeamPage({ params }: PageProps<"/app/[ws]/team">) 
             membershipId: m.membership_id,
             userId: m.user_id,
             name: m.name,
+            avatarVersion: m.avatar_updated_at ? new Date(m.avatar_updated_at).getTime() : null,
             email: m.email,
             role: m.role,
             status: m.status,

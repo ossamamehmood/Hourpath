@@ -22,7 +22,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
       slug={ws}
       workspaceName={ctx.workspace.name}
       role={ctx.role}
-      user={{ name: user.name, email: user.email, emailVerified: user.emailVerified || !isEmailConfigured() }}
+      user={{ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified || !isEmailConfigured(), avatarVersion: user.avatarVersion }}
       workspaces={workspaces}
       running={toRunningDTO(data.running)}
       serverNow={serverNow()}
