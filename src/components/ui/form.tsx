@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useRef, type FormHTMLAttributes, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useRef, type FormEvent, type FormHTMLAttributes, type ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
 import { initialActionState, type ActionState } from "@/lib/action-state";
 import { FieldErrorsContext } from "./field";
@@ -41,7 +41,20 @@ export function ActionForm({ action, children, toastSuccess = true, inlineError 
 
   return (
     <FieldErrorsContext.Provider value={state.fieldErrors}>
-      <form ref={ref} action={formAction} className={cn("grid gap-4", className)} noValidate {...rest}>
+      <form
+        ref={ref}
+        action={formAction}
+        // Submitting through a transition (instead of letting React reset the
+        // form) keeps what the person typed when the server returns an error.
+        onSubmit={(e: FormEvent<HTMLFormElement>) => {
+          e.preventDefault();
+          const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+          startTransition(() => formAction(fd));
+        }}
+        className={cn("grid gap-4", className)}
+        noValidate
+        {...rest}
+      >
         {inlineError && !state.ok && state.error && (
           <div role="alert" className="flex items-start gap-2.5 rounded-[10px] border border-[color-mix(in_oklab,var(--danger)_30%,transparent)] bg-danger-soft px-3 py-2.5 text-[13px] text-fg">
             <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden />

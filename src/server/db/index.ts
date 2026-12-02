@@ -1,5 +1,5 @@
 import "server-only";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 /**
@@ -88,7 +88,7 @@ export async function createPglite(dataDir?: string): Promise<Database> {
 /* ------------------------------------------------------------------------- */
 
 export async function migrate(db: Database, dir = path.join(process.cwd(), "db", "migrations")) {
-  const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
+  const files = (await readdir(/*turbopackIgnore: true*/ dir)).filter((f) => f.endsWith(".sql")).sort();
   await db.transaction(async (tx) => {
     await tx.q(`CREATE TABLE IF NOT EXISTS hp_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`);
   });
@@ -98,7 +98,7 @@ export async function migrate(db: Database, dir = path.join(process.cwd(), "db",
   const ran: string[] = [];
   for (const file of files) {
     if (applied.has(file)) continue;
-    const body = await readFile(path.join(dir, file), "utf8");
+    const body = await readFile(path.join(/*turbopackIgnore: true*/ dir, file), "utf8");
     await db.transaction(async (tx) => {
       // Serialise concurrent migrators (two deploys building at once).
       if (db.kind === "postgres") await tx.q(`SELECT pg_advisory_xact_lock(814220)`);
@@ -127,7 +127,9 @@ export function getDb(): Promise<Database> {
         throw new Error("DATABASE_URL is not configured. Connect a Postgres database in Vercel.");
       }
       // Local development: a file-backed in-process Postgres, migrated on boot.
-      const db = await createPglite(process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite"));
+      const dir = process.env.PGLITE_DIR ?? path.join(/*turbopackIgnore: true*/ process.cwd(), ".data", "pglite");
+      await mkdir(/*turbopackIgnore: true*/ dir, { recursive: true });
+      const db = await createPglite(dir);
       await migrate(db);
       return db;
     })();

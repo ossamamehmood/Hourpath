@@ -8,7 +8,7 @@ import { requestMeta } from "@/server/request";
 import { hmac } from "@/server/crypto";
 import { dayLabel, duration, hours, money, percent } from "@/lib/format";
 import { Logo } from "@/components/brand/logo";
-import { buttonClass } from "@/components/ui/button";
+import { buttonClass } from "@/components/ui/button-styles";
 import { unlockReport } from "./actions";
 import { PrintButton } from "./print-button";
 

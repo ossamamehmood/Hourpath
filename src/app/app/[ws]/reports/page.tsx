@@ -9,7 +9,7 @@ import { can } from "@/lib/roles";
 import { dayLabel, duration, hours, money, percent, PROJECT_COLOR_VAR } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { EmptyState, PageHeader, Panel, Stat } from "@/components/ui/misc";
-import { buttonClass } from "@/components/ui/button";
+import { buttonClass } from "@/components/ui/button-styles";
 import { BillableSplit } from "@/components/app/charts";
 import { ShareLinks } from "./share-links";
 import { serverNow } from "@/server/clock";
