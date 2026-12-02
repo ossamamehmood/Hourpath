@@ -499,6 +499,9 @@ export async function createShareAction(slug: string, _: ActionState, fd: FormDa
         showMembers: bool(fd, "showMembers"),
         showDescriptions: bool(fd, "showDescriptions"),
         showAmounts: bool(fd, "showAmounts"),
+        showScreenshots: bool(fd, "showScreenshots"),
+        showActivity: bool(fd, "showActivity"),
+        showApps: bool(fd, "showApps"),
         expiresInDays: input.expires === "never" ? null : Number(input.expires),
       }),
     );

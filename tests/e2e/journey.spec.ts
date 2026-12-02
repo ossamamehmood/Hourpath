@@ -134,7 +134,7 @@ test.describe.serial("agency journey", () => {
     await page.getByRole("button", { name: "New link" }).click();
     const dlg = page.getByRole("dialog");
     await dlg.getByLabel("Title").fill("Acme monthly report");
-    await dlg.getByLabel("Client").selectOption({ label: "Acme Corp" });
+    await dlg.getByLabel("Client", { exact: true }).selectOption({ label: "Acme Corp" });
     await dlg.getByLabel(/^Password/).fill("acme-secret");
     await dlg.getByRole("button", { name: "Create link" }).click();
     const url = await dlg.getByLabel("Share link").inputValue();

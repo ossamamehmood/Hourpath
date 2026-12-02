@@ -2,6 +2,7 @@ import "server-only";
 import type { Tx } from "../db";
 import { hashPassword, randomToken, sha256, verifyPassword } from "../crypto";
 import { NotFoundError, UserError } from "../errors";
+import { open as unseal } from "../vault";
 import { assertCan, DURATION_SQL, type WsCtx } from "./workspace";
 import { audit } from "./audit";
 
@@ -18,6 +19,9 @@ export type ShareLinkRow = {
   show_members: boolean;
   show_descriptions: boolean;
   show_amounts: boolean;
+  show_screenshots: boolean;
+  show_activity: boolean;
+  show_apps: boolean;
   has_password: boolean;
   expires_at: Date | null;
   revoked_at: Date | null;
@@ -32,7 +36,8 @@ export async function listShareLinks(tx: Tx, ctx: WsCtx) {
   return tx.q<ShareLinkRow>(
     `SELECT s.id, s.title, s.token_hint, s.client_id, c.name AS client_name, s.project_id, p.name AS project_name,
             to_char(s.date_from,'YYYY-MM-DD') AS date_from, to_char(s.date_to,'YYYY-MM-DD') AS date_to,
-            s.show_members, s.show_descriptions, s.show_amounts, (s.password_hash IS NOT NULL) AS has_password,
+            s.show_members, s.show_descriptions, s.show_amounts, s.show_screenshots, s.show_activity, s.show_apps,
+            (s.password_hash IS NOT NULL) AS has_password,
             s.expires_at, s.revoked_at, s.created_at, u.name AS created_by_name,
             (SELECT count(*)::int FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS views,
             (SELECT max(accessed_at) FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS last_viewed_at
@@ -64,6 +69,9 @@ export async function createShareLink(
     showMembers: boolean;
     showDescriptions: boolean;
     showAmounts: boolean;
+    showScreenshots?: boolean;
+    showActivity?: boolean;
+    showApps?: boolean;
     password?: string | null;
     expiresInDays?: number | null;
   },
@@ -83,9 +91,10 @@ export async function createShareLink(
   const token = randomToken(32);
   const row = await tx.one<{ id: string }>(
     `INSERT INTO share_links (workspace_id, title, token_hash, token_hint, client_id, project_id, date_from, date_to,
-                              show_members, show_descriptions, show_amounts, password_hash, expires_at, created_by)
+                              show_members, show_descriptions, show_amounts, password_hash, expires_at, created_by,
+                              show_screenshots, show_activity, show_apps)
      VALUES ($1,$2,$3,$4,$5,$6,$7::date,$8::date,$9,$10,$11,$12,
-             CASE WHEN $13::int IS NULL THEN NULL ELSE now() + make_interval(days => $13::int) END, $14)
+             CASE WHEN $13::int IS NULL THEN NULL ELSE now() + make_interval(days => $13::int) END, $14, $15, $16, $17)
      RETURNING id`,
     [
       ctx.workspace.id,
@@ -102,9 +111,19 @@ export async function createShareLink(
       input.password ? await hashPassword(input.password) : null,
       input.expiresInDays ?? null,
       ctx.userId,
+      Boolean(input.showScreenshots),
+      Boolean(input.showActivity),
+      Boolean(input.showApps),
     ],
   );
-  await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "share.created", targetType: "share_link", targetId: row!.id });
+  await audit(tx, {
+    workspaceId: ctx.workspace.id,
+    actorId: ctx.userId,
+    action: "share.created",
+    targetType: "share_link",
+    targetId: row!.id,
+    metadata: { screenshots: Boolean(input.showScreenshots), activity: Boolean(input.showActivity), apps: Boolean(input.showApps) },
+  });
   return { id: row!.id, token };
 }
 
@@ -136,6 +155,9 @@ type LinkRecord = {
   show_members: boolean;
   show_descriptions: boolean;
   show_amounts: boolean;
+  show_screenshots: boolean;
+  show_activity: boolean;
+  show_apps: boolean;
   password_hash: string | null;
   expires_at: Date | null;
   revoked_at: Date | null;
@@ -159,13 +181,67 @@ export type PublicReport = {
   showMembers: boolean;
   showDescriptions: boolean;
   showAmounts: boolean;
+  timeZone: string;
+  showScreenshots: boolean;
+  showActivity: boolean;
+  showApps: boolean;
   totals: { seconds: number; billable_seconds: number; amount_cents: number };
+  byMonth: { month: string; seconds: number; billable_seconds: number }[];
+  /** Average activity % (desktop app), overall and per day. null when not shared or no data. */
+  activityPct: number | null;
+  activityByDay: Record<string, number>;
+  apps: { name: string; seconds: number; pct: number }[];
+  screenshots: { id: string; day: string; capturedAt: string; member: string | null; project: string | null }[];
   byDay: { day: string; seconds: number; billable_seconds: number }[];
   byWeek: { week: string; seconds: number; billable_seconds: number }[];
   byProject: { name: string; description: string | null; seconds: number; billable_seconds: number }[];
   byMember: { name: string; seconds: number }[];
   entries: { day: string; member: string | null; project: string | null; description: string | null; seconds: number; billable: boolean }[];
 };
+
+/** The rows a link may show: its workspace, client or project, and dates. Finished entries only. */
+const scopeWhere = `e.workspace_id = $1 AND e.deleted_at IS NULL AND e.ended_at IS NOT NULL
+       AND ($2::uuid IS NULL OR p.client_id = $2) AND ($3::uuid IS NULL OR e.project_id = $3)
+       AND (e.started_at AT TIME ZONE w.timezone)::date BETWEEN $4::date AND $5::date`;
+
+function linkScope(link: Pick<LinkRecord, "workspace_id" | "client_id" | "project_id" | "date_from" | "date_to">) {
+  return {
+    base: `FROM time_entries e JOIN workspaces w ON w.id = e.workspace_id
+      LEFT JOIN projects p ON p.id = e.project_id JOIN users u ON u.id = e.user_id
+     WHERE ${scopeWhere}`,
+    params: [link.workspace_id, link.client_id, link.project_id, link.date_from, link.date_to] as unknown[],
+  };
+}
+
+/**
+ * One screenshot through a share link. Returns null unless the link is live,
+ * unlocked (when it has a password), shares screenshots, and the screenshot
+ * belongs to one of the link's own entries. Must be called inside withSystem.
+ */
+export async function readSharedScreenshot(tx: Tx, token: string, unlocked: boolean, id: string, variant: "full" | "thumb") {
+  if (!token || token.length > 100) return null;
+  const link = await tx.one<LinkRecord>(
+    `SELECT s.id, s.workspace_id, w.timezone, s.client_id, s.project_id,
+            to_char(s.date_from,'YYYY-MM-DD') AS date_from, to_char(s.date_to,'YYYY-MM-DD') AS date_to,
+            s.show_screenshots, s.password_hash, s.expires_at, s.revoked_at
+       FROM share_links s JOIN workspaces w ON w.id = s.workspace_id WHERE s.token_hash = $1`,
+    [sha256(token)],
+  );
+  if (!link || link.revoked_at || !link.show_screenshots) return null;
+  if (link.expires_at && new Date(link.expires_at).getTime() < Date.now()) return null;
+  if (link.password_hash && !unlocked) return null;
+  const { params } = linkScope(link);
+  const shot = await tx.one<{ mime: string; data: Buffer | Uint8Array; thumb: Buffer | Uint8Array | null }>(
+    `SELECT s.mime, s.data, ${variant === "thumb" ? "s.thumb" : "NULL::bytea AS thumb"}
+       FROM screenshots s JOIN time_entries e ON e.id = s.time_entry_id
+       JOIN workspaces w ON w.id = e.workspace_id LEFT JOIN projects p ON p.id = e.project_id
+      WHERE ${scopeWhere} AND s.workspace_id = $1 AND s.id = $6`,
+    [...params, id],
+  );
+  if (!shot) return null;
+  if (variant === "thumb" && shot.thumb) return { mime: "image/webp", body: unseal(shot.thumb, `${link.workspace_id}:${id}:thumb`) };
+  return { mime: shot.mime, body: unseal(shot.data, `${link.workspace_id}:${id}`) };
+}
 
 /** Must be called inside withSystem. */
 export async function openPublicReport(
@@ -178,7 +254,8 @@ export async function openPublicReport(
     `SELECT s.id, s.workspace_id, w.name AS workspace_name, w.timezone, w.currency, s.title, s.client_id, c.name AS client_name,
             s.project_id, p.name AS project_name, p.description AS project_description,
             to_char(s.date_from,'YYYY-MM-DD') AS date_from, to_char(s.date_to,'YYYY-MM-DD') AS date_to,
-            s.show_members, s.show_descriptions, s.show_amounts, s.password_hash, s.expires_at, s.revoked_at
+            s.show_members, s.show_descriptions, s.show_amounts, s.show_screenshots, s.show_activity, s.show_apps,
+            s.password_hash, s.expires_at, s.revoked_at
        FROM share_links s JOIN workspaces w ON w.id = s.workspace_id
        LEFT JOIN clients c ON c.id = s.client_id LEFT JOIN projects p ON p.id = s.project_id
       WHERE s.token_hash = $1`,
@@ -211,12 +288,7 @@ export async function openPublicReport(
   await log("viewed");
 
   // Every query below is bound to the link's workspace, client/project and dates.
-  const base = `FROM time_entries e JOIN workspaces w ON w.id = e.workspace_id
-      LEFT JOIN projects p ON p.id = e.project_id JOIN users u ON u.id = e.user_id
-     WHERE e.workspace_id = $1 AND e.deleted_at IS NULL AND e.ended_at IS NOT NULL
-       AND ($2::uuid IS NULL OR p.client_id = $2) AND ($3::uuid IS NULL OR e.project_id = $3)
-       AND (e.started_at AT TIME ZONE w.timezone)::date BETWEEN $4::date AND $5::date`;
-  const params = [link.workspace_id, link.client_id, link.project_id, link.date_from, link.date_to];
+  const { base, params } = linkScope(link);
   const d = DURATION_SQL("e");
 
   const totals = await tx.one<PublicReport["totals"]>(
@@ -249,6 +321,54 @@ export async function openPublicReport(
             ${d}::float8 AS seconds, e.billable ${base} ORDER BY e.started_at LIMIT 2000`,
     params,
   );
+  const byMonth = await tx.q<PublicReport["byMonth"][number]>(
+    `SELECT to_char(date_trunc('month', (e.started_at AT TIME ZONE w.timezone)),'YYYY-MM') AS month,
+            sum(${d})::float8 AS seconds, coalesce(sum(${d}) FILTER (WHERE e.billable),0)::float8 AS billable_seconds ${base} GROUP BY 1 ORDER BY 1`,
+    params,
+  );
+
+  // Activity and apps: only slots that overlap the link's own entries.
+  const inScope = (alias: string) => `EXISTS (SELECT 1 ${base} AND e.user_id = ${alias}.user_id
+      AND ${alias}.slot_start < e.ended_at AND ${alias}.slot_start + interval '10 minutes' > e.started_at)`;
+  let activityPct: number | null = null;
+  const activityByDay: Record<string, number> = {};
+  if (link.show_activity) {
+    const rows = await tx.q<{ day: string; pct: number }>(
+      `SELECT to_char((a.slot_start AT TIME ZONE $6)::date,'YYYY-MM-DD') AS day, round(avg(a.activity_pct))::int AS pct
+         FROM activity_slots a WHERE a.workspace_id = $1 AND a.activity_pct IS NOT NULL AND ${inScope("a")}
+        GROUP BY 1 ORDER BY 1`,
+      [...params, link.timezone],
+    );
+    for (const r of rows) activityByDay[r.day] = r.pct;
+    const all = await tx.one<{ pct: number | null }>(
+      `SELECT round(avg(a.activity_pct))::int AS pct FROM activity_slots a
+        WHERE a.workspace_id = $1 AND a.activity_pct IS NOT NULL AND ${inScope("a")}`,
+      params,
+    );
+    activityPct = all?.pct ?? null;
+  }
+  let apps: PublicReport["apps"] = [];
+  if (link.show_apps) {
+    const rows = await tx.q<{ name: string; seconds: number }>(
+      `SELECT x.app_name AS name, sum(x.seconds)::int AS seconds FROM app_usage x
+        WHERE x.workspace_id = $1 AND ${inScope("x")} GROUP BY 1 ORDER BY 2 DESC LIMIT 12`,
+      params,
+    );
+    const total = rows.reduce((n, r) => n + r.seconds, 0);
+    apps = rows.map((r) => ({ ...r, pct: total ? Math.round((r.seconds / total) * 1000) / 10 : 0 }));
+  }
+  const screenshots = link.show_screenshots
+    ? await tx.q<{ id: string; day: string; captured_at: Date; member: string | null; project: string | null }>(
+        `SELECT s.id, to_char((s.captured_at AT TIME ZONE w.timezone)::date,'YYYY-MM-DD') AS day, s.captured_at,
+                ${link.show_members ? "u.name" : "NULL"} AS member, p.name AS project
+           FROM screenshots s JOIN time_entries e ON e.id = s.time_entry_id
+           JOIN workspaces w ON w.id = e.workspace_id LEFT JOIN projects p ON p.id = e.project_id JOIN users u ON u.id = e.user_id
+          WHERE ${scopeWhere} AND s.workspace_id = $1
+          ORDER BY s.captured_at DESC LIMIT 300`,
+        params,
+      )
+    : [];
+
   if (!link.show_amounts) totals!.amount_cents = 0;
   return {
     status: "ok",
@@ -264,7 +384,16 @@ export async function openPublicReport(
       showMembers: link.show_members,
       showDescriptions: link.show_descriptions,
       showAmounts: link.show_amounts,
+      timeZone: link.timezone,
+      showScreenshots: link.show_screenshots,
+      showActivity: link.show_activity,
+      showApps: link.show_apps,
       totals: totals!,
+      byMonth,
+      activityPct,
+      activityByDay,
+      apps,
+      screenshots: screenshots.map((x) => ({ id: x.id, day: x.day, capturedAt: new Date(x.captured_at).toISOString(), member: x.member, project: x.project })),
       byDay,
       byWeek,
       byProject: byProject.map((p) => ({ ...p, description: link.show_descriptions ? p.description : null })),

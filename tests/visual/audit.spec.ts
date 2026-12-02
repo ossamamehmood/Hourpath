@@ -9,7 +9,7 @@
  * Run like the screenshots (see tests/visual/screenshots.spec.ts).
  */
 import { expect, test, type Page } from "@playwright/test";
-import { SHARE_TOKEN, sampleOwner, seed, signUpAndCreateWorkspace } from "./seed";
+import { sampleOwner, seed, signUpAndCreateWorkspace } from "./seed";
 
 const owner = sampleOwner();
 
@@ -84,7 +84,7 @@ test("every page is free of layout glitches", async ({ page }) => {
 
   await page.setViewportSize({ width: 1366, height: 820 });
   const slug = await signUpAndCreateWorkspace(page, owner);
-  await seed(slug);
+  const SHARE_TOKEN = await seed(slug);
 
   const pages = [
     `/app/${slug}`,
@@ -100,6 +100,8 @@ test("every page is free of layout glitches", async ({ page }) => {
     `/app/${slug}/activity`,
     `/app/account`,
     `/r/${SHARE_TOKEN}`,
+    `/r/${SHARE_TOKEN}?view=day`,
+    `/r/${SHARE_TOKEN}?view=month`,
   ];
 
   const found: string[] = [];
