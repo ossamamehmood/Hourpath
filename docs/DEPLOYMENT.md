@@ -60,3 +60,17 @@ Emails print their links to the terminal when `RESEND_API_KEY` is unset.
 ## Health check
 
 `GET /api/health` returns status, environment, commit and server time.
+
+## Preview databases (Neon branches)
+
+Each preview deployment gets its own Neon branch, a copy of the production
+database, so preview builds and their migrations never touch real data. The
+free Neon plan allows 10 branches in total, including `main`.
+
+- Dependabot branches don't get Vercel previews (`git.deploymentEnabled` in
+  `vercel.json`); GitHub Actions still runs the full test suite on them.
+- After a pull request is merged, delete its preview branch in the Neon
+  console (Branches, then Clean up branches, then Delete all Preview
+  branches). `main` is never selected by that action.
+- If a preview fails with "Resource provisioning failed", the branch limit
+  has been reached: clean up as above.
