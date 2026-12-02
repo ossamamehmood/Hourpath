@@ -5,6 +5,7 @@ import { listNotifications } from "@/server/services/notifications";
 import { toRunningDTO } from "@/server/pages/dto";
 import { AppShell } from "@/components/app/shell";
 import { serverNow } from "@/server/clock";
+import { isEmailConfigured } from "@/server/email";
 
 export default async function WorkspaceLayout({ children, params }: LayoutProps<"/app/[ws]">) {
   const { ws } = await params;
@@ -21,7 +22,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
       slug={ws}
       workspaceName={ctx.workspace.name}
       role={ctx.role}
-      user={{ name: user.name, email: user.email, emailVerified: user.emailVerified }}
+      user={{ name: user.name, email: user.email, emailVerified: user.emailVerified || !isEmailConfigured() }}
       workspaces={workspaces}
       running={toRunningDTO(data.running)}
       serverNow={serverNow()}
