@@ -9,7 +9,7 @@
  * Run like the screenshots (see tests/visual/screenshots.spec.ts).
  */
 import { expect, test, type Page } from "@playwright/test";
-import { sampleOwner, seed, signUpAndCreateWorkspace } from "./seed";
+import { DEVICE_CODE, sampleOwner, seed, signUpAndCreateWorkspace } from "./seed";
 
 const owner = sampleOwner();
 
@@ -99,6 +99,8 @@ test("every page is free of layout glitches", async ({ page }) => {
     `/app/${slug}/timeline`,
     `/app/${slug}/activity`,
     `/app/account`,
+    `/device`,
+    `/device?code=${DEVICE_CODE}`,
     `/r/${SHARE_TOKEN}`,
     `/r/${SHARE_TOKEN}?view=day`,
     `/r/${SHARE_TOKEN}?view=month`,

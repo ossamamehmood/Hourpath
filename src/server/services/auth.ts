@@ -144,6 +144,7 @@ export async function resetPassword(token: string, newPassword: string, meta: Me
     );
     // Sign out everywhere after a reset.
     await tx.q(`DELETE FROM sessions WHERE user_id = $1`, [row.user_id]);
+    await tx.q(`UPDATE device_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [row.user_id]);
     await audit(tx, { actorId: row.user_id, action: "auth.password_reset", ipHash: meta.ipHash });
   });
   return { userId: row.user_id };

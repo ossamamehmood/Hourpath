@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.0 (December 2, 2026)
+
+Phase 5 of the 1.0 plan: the server side of the desktop app.
+
+### Added
+
+- Desktop app API (`/api/v1`): sign in, workspaces and their tracking policy, projects and tasks, the timer, activity and app usage per 10-minute slot, and screenshots from every screen. See docs/API_DESIGN.md.
+- Two ways to sign the app in: email and password in the app, or approve it in the browser at `/device` with a short code (works without typing a password into the app).
+- Account → Desktop apps: see every computer signed in, its version and when it was last active, and sign any of them out.
+- Stopping the timer at an earlier moment, so the app can offer to drop idle time.
+- Screenshots uploaded late from the app's offline queue are filed at the moment they were taken, if there was tracked time then.
+
+### Changed
+
+- A password reset now signs out every desktop app as well as every browser.
+
 ## 0.6.0 (December 2, 2026)
 
 Phase 4 of the 1.0 plan: richer client links, still read-only.

@@ -17,6 +17,7 @@ import * as slots from "@/server/services/slots";
 import { markAllRead } from "@/server/services/notifications";
 import { changePassword } from "@/server/services/auth";
 import { audit } from "@/server/services/audit";
+import * as devices from "@/server/services/devices";
 import {
   email as emailSchema,
   hoursToMinutes,
@@ -624,5 +625,34 @@ export async function deleteAccountAction(_: ActionState, fd: FormData): Promise
     });
     await destroySession();
     redirect("/?account=deleted");
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Desktop app devices                                                        */
+/* ------------------------------------------------------------------------- */
+
+/** Approve or decline a desktop app sign-in shown at /device. */
+export async function decideDeviceAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const user = await requireUser("/device");
+    const approve = str(fd, "decision") === "approve";
+    const res = await devices.decideDeviceCode(user.id, str(fd, "code") ?? "", approve, await requestMeta());
+    return {
+      ok: true,
+      at: Date.now(),
+      data: { approved: approve, deviceName: res.deviceName },
+    };
+  });
+}
+
+/** Sign a desktop app out from Account → Devices. */
+export async function revokeDeviceAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const user = await requireUser("/app/account");
+    const id = z.string().uuid().parse(str(fd, "id"));
+    const row = await devices.revokeDevice(user.id, id, { ipHash: (await requestMeta()).ipHash, by: "web" });
+    revalidatePath("/app/account");
+    return { ok: true, at: Date.now(), message: `Signed out ${row.name}.` };
   });
 }
