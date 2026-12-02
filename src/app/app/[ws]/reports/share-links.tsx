@@ -18,6 +18,8 @@ export type ShareLink = {
   scope: string;
   period: string;
   hasPassword: boolean;
+  /** Extras the client can see, e.g. ["screenshots", "activity"]. */
+  extras: string[];
   expiresAt: string | null;
   revokedAt: string | null;
   views: number;
@@ -79,6 +81,7 @@ export function ShareLinks({
                   </p>
                   <p className="truncate text-xs text-muted">
                     {l.scope} · {l.period} · …{l.tokenHint} · by {l.createdBy}
+                    {l.extras.length > 0 && ` · shows ${l.extras.join(", ")}`}
                   </p>
                 </div>
                 <span className="flex items-center gap-1.5 text-xs text-muted" title="Successful views">
@@ -174,6 +177,9 @@ export function ShareLinks({
               <Switch name="showMembers" defaultChecked label="Show who did the work" hint="Names only. Emails and rates are never shown." />
               <Switch name="showDescriptions" defaultChecked label="Show entry descriptions" />
               <Switch name="showAmounts" label="Show billable amounts" hint="Uses your rates. Off by default." />
+              <Switch name="showScreenshots" label="Show screenshots" hint="The client sees screenshots taken during this work, so it shows what was on people's screens. Off by default." />
+              <Switch name="showActivity" label="Show activity levels" hint="Average activity % per day, from the desktop app." />
+              <Switch name="showApps" label="Show apps used" hint="Time per app during this work, from the desktop app." />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Password" name="password" optional hint="Share it separately from the link.">

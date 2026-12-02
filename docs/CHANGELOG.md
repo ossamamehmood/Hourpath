@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0 (December 2, 2026)
+
+Phase 4 of the 1.0 plan: richer client links, still read-only.
+
+### Added
+
+- Client links can include screenshots, average activity and apps used. Each is off by default, and the link list shows which extras a link includes.
+- Screenshots on a link are served through the link itself: every request re-checks that the link is live, unlocked and sharing screenshots, and that the screenshot belongs to the link's own client or project and dates.
+- Day, week and month views of the time breakdown, with activity per day when shared.
+
+### Changed
+
+- Node 24 LTS pinned for builds and CI; ESLint stays on 9 until Next.js's lint plugins support 10.
+- Visual test seeding works when several runs share one database.
+
 ## 0.5.0 (December 2, 2026)
 
 Phases 2 and 3 of the 1.0 plan: profiles, 10-minute slots and the Timeline.

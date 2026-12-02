@@ -7,7 +7,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import postgres from "postgres";
 
-export const SHARE_TOKEN = "sampleShareToken_" + randomUUID().replace(/-/g, "");
 
 export type Owner = { name: string; email: string; password: string };
 
@@ -57,13 +56,18 @@ export async function signUpAndCreateWorkspace(page: Page, owner: Owner): Promis
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL(/\/app\/onboarding/);
   await page.getByLabel("Workspace name").fill("Northwind Studio");
+  // A unique address, so several runs can share one database.
+  const slug = `northwind-studio-${Date.now().toString(36)}`;
+  await page.getByLabel("Workspace URL").fill(slug);
   await page.getByRole("button", { name: "Create workspace" }).click();
-  await page.waitForURL(/\/app\/northwind-studio/);
+  await page.waitForURL(new RegExp(`/app/${slug}`));
   await expect(page.getByRole("region", { name: "Timer" })).toBeVisible();
-  return new URL(page.url()).pathname.split("/")[2];
+  return slug;
 }
 
-export async function seed(slug: string) {
+/** Seeds the workspace and returns the token of its sample client link. */
+export async function seed(slug: string): Promise<string> {
+  const SHARE_TOKEN = "sampleShareToken_" + randomUUID().replace(/-/g, "");
   const sql = postgres(process.env.SEED_DATABASE_URL!, { prepare: false, onnotice: () => {} });
   try {
     const [ws] = await sql`SELECT id, owner_id FROM workspaces WHERE slug = ${slug}`;
@@ -74,7 +78,7 @@ export async function seed(slug: string) {
     const team = [{ id: ws.owner_id as string, rate: 11000 }];
     for (const p of people) {
       const [u] = await sql`
-        INSERT INTO users (email, name, timezone, email_verified_at) VALUES (${p.email}, ${p.name}, 'Europe/London', now())
+        INSERT INTO users (email, name, timezone, email_verified_at) VALUES (${p.email.replace("@", `+${slug.slice(-6)}@`)}, ${p.name}, 'Europe/London', now())
         ON CONFLICT (email) DO UPDATE SET name = excluded.name RETURNING id`;
       await sql`INSERT INTO memberships (workspace_id, user_id, role, rate_cents) VALUES (${ws.id}, ${u.id}, ${p.role}, ${p.rate})`;
       team.push({ id: u.id, rate: p.rate });
@@ -171,11 +175,12 @@ export async function seed(slug: string) {
     // A client share link for Harbor & Pine, this month.
     await sql`
       INSERT INTO share_links (workspace_id, title, token_hash, token_hint, client_id, date_from, date_to,
-                               show_members, show_descriptions, show_amounts, created_by)
+                               show_members, show_descriptions, show_amounts, created_by, show_activity, show_apps)
       VALUES (${ws.id}, 'Harbor & Pine: progress report', ${createHash("sha256").update(SHARE_TOKEN).digest("hex")},
-              ${SHARE_TOKEN.slice(-4)}, ${clientIds[0]}, now()::date - 13, now()::date, true, true, true, ${ws.owner_id})`;
+              ${SHARE_TOKEN.slice(-4)}, ${clientIds[0]}, now()::date - 13, now()::date, true, true, true, ${ws.owner_id}, true, true)`;
   } finally {
     await sql.end();
   }
+  return SHARE_TOKEN;
 }
 

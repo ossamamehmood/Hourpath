@@ -12,7 +12,7 @@
  */
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { SHARE_TOKEN, sampleOwner, seed, signUpAndCreateWorkspace } from "./seed";
+import { sampleOwner, seed, signUpAndCreateWorkspace } from "./seed";
 
 const OUT = "docs/assets/screens";
 const owner = sampleOwner();
@@ -36,7 +36,7 @@ test.describe.serial("README screenshots", () => {
     mkdirSync(OUT, { recursive: true });
     await page.setViewportSize({ width: 1440, height: 900 });
     const slug = await signUpAndCreateWorkspace(page, owner);
-    await seed(slug);
+    const SHARE_TOKEN = await seed(slug);
 
     await shoot(page, "dashboard", `/app/${slug}`);
     await shoot(page, "time", `/app/${slug}/time`);

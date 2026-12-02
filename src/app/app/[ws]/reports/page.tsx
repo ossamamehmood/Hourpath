@@ -442,6 +442,7 @@ export default async function ReportsPage({
                 : (l.client_name ?? "Client"),
               period: `${dayLabel(l.date_from, { month: "short", day: "numeric" })} – ${dayLabel(l.date_to, { month: "short", day: "numeric" })}`,
               hasPassword: l.has_password,
+              extras: [l.show_screenshots && "screenshots", l.show_activity && "activity", l.show_apps && "apps"].filter((x): x is string => Boolean(x)),
               expiresAt: l.expires_at
                 ? new Date(l.expires_at).toISOString()
                 : null,

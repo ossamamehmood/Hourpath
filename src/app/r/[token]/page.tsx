@@ -44,7 +44,8 @@ function Message({ icon, title, body }: { icon: React.ReactNode; title: string; 
 
 export default async function SharedReportPage({ params, searchParams }: PageProps<"/r/[token]">) {
   const { token } = await params;
-  const { e } = await searchParams;
+  const { e, view: viewParam } = await searchParams;
+  const view = viewParam === "day" || viewParam === "month" ? viewParam : "week";
   const jar = await cookies();
   const unlocked = jar.get(`hp_r_${hmac(token).slice(0, 16)}`)?.value === hmac(`unlock:${token}`);
   const meta = await requestMeta();
@@ -76,7 +77,16 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
 
   if (state.status !== "ok") return null;
   const r = state.report;
-  const maxWeek = Math.max(...r.byWeek.map((w) => w.seconds), 1);
+  const periods =
+    view === "day"
+      ? r.byDay.map((x) => ({ key: x.day, label: dayLabel(x.day, { weekday: "short", month: "short", day: "numeric" }), seconds: x.seconds, billable: x.billable_seconds, activity: r.activityByDay[x.day] }))
+      : view === "month"
+        ? r.byMonth.map((x) => ({ key: x.month, label: dayLabel(`${x.month}-01`, { month: "long", year: "numeric" }), seconds: x.seconds, billable: x.billable_seconds, activity: undefined }))
+        : r.byWeek.map((x) => ({ key: x.week, label: `Week of ${dayLabel(x.week, { month: "short", day: "numeric" })}`, seconds: x.seconds, billable: x.billable_seconds, activity: undefined }));
+  const maxPeriod = Math.max(...periods.map((w) => w.seconds), 1);
+  const shotsByDay = new Map<string, typeof r.screenshots>();
+  for (const sh of r.screenshots) shotsByDay.set(sh.day, [...(shotsByDay.get(sh.day) ?? []), sh]);
+  const timeFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: r.timeZone });
   return (
     <Shell>
       <section className="border-b border-line pb-8 pt-6">
@@ -90,12 +100,13 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
         <div className="mt-5 print:hidden"><PrintButton /></div>
       </section>
 
-      <section className="grid gap-px overflow-hidden rounded-2xl border border-line bg-[var(--line)] sm:grid-cols-2 lg:grid-cols-4 mt-8" aria-label="Totals">
+      <section className={`mt-8 grid gap-px overflow-hidden rounded-2xl border border-line bg-[var(--line)] sm:grid-cols-2 ${r.showActivity ? "lg:grid-cols-5" : "lg:grid-cols-4"}`} aria-label="Totals">
         {[
           ["Total time", duration(r.totals.seconds)],
           ["Billable", duration(r.totals.billable_seconds)],
           ["Non-billable", duration(r.totals.seconds - r.totals.billable_seconds)],
           r.showAmounts ? ["Billable amount", money(r.totals.amount_cents, r.currency)] : ["Billable share", `${percent(r.totals.billable_seconds, r.totals.seconds)}%`],
+          ...(r.showActivity ? [["Average activity", r.activityPct === null ? "No data" : `${r.activityPct}%`]] : []),
         ].map(([l, v]) => (
           <div key={l} className="bg-raised p-5">
             <p className="eyebrow">{l}</p>
@@ -109,22 +120,39 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
       ) : (
         <div className="mt-10 grid gap-10 lg:grid-cols-[1.2fr_1fr]">
           <section>
-            <h2 className="text-[15px] font-semibold">By week</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[15px] font-semibold">By {view}</h2>
+              <nav aria-label="Group by" className="flex rounded-[10px] border border-line bg-sunken p-0.5 text-xs print:hidden">
+                {(["day", "week", "month"] as const).map((v) => (
+                  <Link
+                    key={v}
+                    href={`?view=${v}`}
+                    scroll={false}
+                    aria-current={view === v ? "page" : undefined}
+                    className={`rounded-md px-3 py-1.5 font-medium capitalize ${view === v ? "bg-raised text-fg shadow-1" : "text-muted hover:text-fg"}`}
+                  >
+                    {v}
+                  </Link>
+                ))}
+              </nav>
+            </div>
             <ul className="mt-4 grid gap-3">
-              {r.byWeek.map((w) => (
-                <li key={w.week} className="grid grid-cols-[110px_1fr_70px] items-center gap-3 text-sm">
-                  <span className="text-muted">{dayLabel(w.week, { month: "short", day: "numeric" })}</span>
-                  <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-full bg-sunken" role="img" aria-label={`${hours(w.seconds)} hours, ${hours(w.billable_seconds)} billable`}>
-                    <div style={{ width: `${(w.billable_seconds / maxWeek) * 100}%`, background: "var(--chart-billable)" }} />
-                    <div style={{ width: `${((w.seconds - w.billable_seconds) / maxWeek) * 100}%`, background: "var(--chart-nonbillable)" }} />
+              {periods.map((w) => (
+                <li key={w.key} className={`grid items-center gap-3 text-sm ${w.activity !== undefined || (view === "day" && r.showActivity) ? "grid-cols-[minmax(0,130px)_1fr_56px_48px]" : "grid-cols-[minmax(0,130px)_1fr_56px]"}`}>
+                  <span className="truncate text-muted">{w.label}</span>
+                  <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-full bg-sunken" role="img" aria-label={`${hours(w.seconds)} hours, ${hours(w.billable)} billable`}>
+                    <div style={{ width: `${(w.billable / maxPeriod) * 100}%`, background: "var(--chart-billable)" }} />
+                    <div style={{ width: `${((w.seconds - w.billable) / maxPeriod) * 100}%`, background: "var(--chart-nonbillable)" }} />
                   </div>
                   <span className="text-right tabular">{hours(w.seconds)}h</span>
+                  {view === "day" && r.showActivity && <span className="text-right text-xs tabular text-muted" title="Average activity">{w.activity === undefined ? "" : `${w.activity}%`}</span>}
                 </li>
               ))}
             </ul>
-            <p className="mt-3 flex gap-4 text-xs text-muted">
+            <p className="mt-3 flex flex-wrap gap-4 text-xs text-muted">
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: "var(--chart-billable)" }} /> Billable</span>
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: "var(--chart-nonbillable)" }} /> Non-billable</span>
+              {view === "day" && r.showActivity && <span>Right column: average activity</span>}
             </p>
           </section>
           <section>
@@ -157,6 +185,53 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
         </div>
       )}
 
+      {r.showApps && r.apps.length > 0 && (
+        <section className="mt-12">
+          <h2 className="text-[15px] font-semibold">Apps used</h2>
+          <p className="mt-1 text-xs text-muted">Share of tracked time each app was in front, recorded by the HourPath desktop app.</p>
+          <ul className="mt-4 grid gap-2.5">
+            {r.apps.map((a) => (
+              <li key={a.name} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-sm sm:grid-cols-[minmax(0,12rem)_1fr_7rem]">
+                <span className="truncate">{a.name}</span>
+                <span className="h-2 overflow-hidden rounded-full bg-sunken" aria-hidden>
+                  <span className="block h-full rounded-full" style={{ width: `${Math.max(2, a.pct)}%`, background: "var(--chart-1)" }} />
+                </span>
+                <span className="whitespace-nowrap text-right text-xs tabular text-muted">{a.pct}% · {duration(a.seconds)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {r.showScreenshots && (
+        <section className="mt-12 print:hidden">
+          <h2 className="text-[15px] font-semibold">Screenshots</h2>
+          <p className="mt-1 text-xs text-muted">
+            {r.screenshots.length ? `Taken while this work was tracked. Newest first${r.screenshots.length === 300 ? ", up to 300" : ""}. Click one to open it full size.` : "No screenshots were taken for this work."}
+          </p>
+          {[...shotsByDay.entries()].map(([day, list]) => (
+            <div key={day} className="mt-6">
+              <h3 className="text-xs font-medium text-muted">{dayLabel(day, { weekday: "long", month: "long", day: "numeric" })}</h3>
+              <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {list.map((sh) => (
+                  <li key={sh.id} className="overflow-hidden rounded-xl border border-line bg-raised">
+                    <a href={`/r/${token}/shots/${sh.id}`} target="_blank" rel="noopener noreferrer" className="block">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- private, link-checked image */}
+                      <img src={`/r/${token}/shots/${sh.id}?size=thumb`} alt={`Screenshot at ${timeFmt.format(new Date(sh.capturedAt))}`} loading="lazy" className="aspect-[16/10] w-full object-cover object-top" />
+                    </a>
+                    <p className="truncate px-2.5 py-2 text-[11.5px] text-muted">
+                      {timeFmt.format(new Date(sh.capturedAt))}
+                      {sh.member ? ` · ${sh.member}` : ""}
+                      {sh.project ? ` · ${sh.project}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
+
       {r.entries.length > 0 && (
         <section className="mt-12">
           <h2 className="text-[15px] font-semibold">Daily log</h2>
@@ -176,7 +251,7 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
                   <tr key={i} className="border-b border-line last:border-b-0">
                     <td className="whitespace-nowrap px-5 py-2.5 text-muted">{dayLabel(x.day, { month: "short", day: "numeric" })}</td>
                     {r.showMembers && <td className="px-5 py-2.5">{x.member}</td>}
-                    <td className="px-5 py-2.5">{x.project ?? "—"}</td>
+                    <td className="px-5 py-2.5">{x.project ?? "No project"}</td>
                     {r.showDescriptions && <td className="px-5 py-2.5 text-muted">{x.description ?? ""}{!x.billable && <span className="ml-2 text-xs text-subtle">(non-billable)</span>}</td>}
                     <td className="px-5 py-2.5 text-right tabular">{hours(x.seconds)}</td>
                   </tr>
