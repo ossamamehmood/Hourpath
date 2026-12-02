@@ -66,6 +66,7 @@ export async function GET(req: Request) {
         description: running.description,
         startedAt: running.started_at,
         paused: Boolean(running.pause_started_at),
+        pausedAt: running.pause_started_at,
         pausedSeconds: running.paused_seconds,
       },
       serverTime: new Date().toISOString(),

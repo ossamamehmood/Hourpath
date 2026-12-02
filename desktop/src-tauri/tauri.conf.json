@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "HourPath",
+  "version": "1.0.0",
+  "identifier": "app.hourpath.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "HourPath",
+        "width": 400,
+        "height": 660,
+        "minWidth": 360,
+        "minHeight": 560,
+        "resizable": true,
+        "center": true,
+        "visible": true,
+        "backgroundColor": "#0B0C0A"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: https://hourpath.vercel.app; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src ipc: http://ipc.localhost",
+      "freezePrototype": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "HourPath",
+    "copyright": "HourPath",
+    "category": "Productivity",
+    "shortDescription": "Time tracking for agencies",
+    "longDescription": "Track time against projects, with optional screenshots and activity levels your workspace controls.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  }
+}
