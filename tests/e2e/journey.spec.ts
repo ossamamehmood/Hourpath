@@ -1,0 +1,143 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const stamp = Date.now().toString(36);
+const owner = { name: "Ada Lovelace", email: `ada-${stamp}@studio.test`, password: "analytical-engine-1843" };
+let slug = "";
+
+async function signUp(page: Page, u: typeof owner) {
+  await page.goto("/signup");
+  await page.getByLabel("Your name").fill(u.name);
+  await page.getByLabel("Work email").fill(u.email);
+  await page.getByLabel("Password", { exact: true }).fill(u.password);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Create account" }).click();
+}
+
+test.describe.serial("agency journey", () => {
+  test("sign up, create a workspace, land on the dashboard", async ({ page }) => {
+    await signUp(page, owner);
+    await page.waitForURL(/\/app\/onboarding/);
+    await page.getByLabel("Workspace name").fill(`Northwind ${stamp}`);
+    await page.getByRole("button", { name: "Create workspace" }).click();
+    await page.waitForURL(/\/app\/northwind-[a-z0-9]+\?welcome=1/);
+    slug = new URL(page.url()).pathname.split("/")[2];
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("is ready");
+    await expect(page.getByRole("region", { name: "Timer" })).toBeVisible();
+  });
+
+  test("rejects bad sign-in and protects app pages", async ({ page }) => {
+    await page.goto(`/app/${slug}`);
+    await page.waitForURL(/\/login/);
+    await page.getByLabel("Work email").fill(owner.email);
+    await page.getByLabel("Password", { exact: true }).fill("not-the-password");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("don't match");
+    await page.getByLabel("Password", { exact: true }).fill(owner.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL(new RegExp(`/app/${slug}`));
+  });
+
+  test("client, project, timer, manual entry, report, export, share link", async ({ page, context }) => {
+    await page.goto("/login");
+    await page.getByLabel("Work email").fill(owner.email);
+    await page.getByLabel("Password", { exact: true }).fill(owner.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL(new RegExp(`/app/${slug}`));
+
+    // Client
+    await page.goto(`/app/${slug}/clients?new=1`);
+    await page.getByLabel("Client name").fill("Acme Corp");
+    await page.getByRole("button", { name: "Add client" }).click();
+    await page.waitForURL(/\/clients\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("heading", { name: "Acme Corp" })).toBeVisible();
+
+    // Project with a budget and a rate
+    await page.goto(`/app/${slug}/projects?new=1`);
+    await page.getByLabel("Project name").fill("Website redesign");
+    await page.getByLabel("Client").selectOption({ label: "Acme Corp" });
+    await page.getByLabel(/Hourly rate/).fill("120");
+    await page.getByRole("radio", { name: "Hours" }).click();
+    await page.getByLabel("Budget in hours").fill("40");
+    await page.getByRole("button", { name: "Create project" }).click();
+    await page.waitForURL(/\/projects\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("heading", { name: "Website redesign" })).toBeVisible();
+
+    // Timer: start, survives a reload, pause, resume, stop
+    await page.goto(`/app/${slug}/time`);
+    const timer = page.getByRole("region", { name: "Timer" });
+    await timer.getByLabel("Description").fill("Homepage wireframes");
+    await timer.getByRole("button", { name: /No project/ }).click();
+    await page.getByRole("option", { name: /Website redesign/ }).click();
+    await timer.getByRole("button", { name: "Start timer" }).click();
+    await expect(timer.getByRole("button", { name: "Stop timer" })).toBeVisible();
+    await page.waitForTimeout(2500);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Timer" }).getByRole("button", { name: "Stop timer" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Timer" }).getByLabel("Description")).toHaveValue("Homepage wireframes");
+    await page.getByRole("button", { name: "Pause timer" }).click();
+    await expect(page.getByRole("button", { name: "Resume timer" })).toBeVisible();
+    await page.getByRole("button", { name: "Resume timer" }).click();
+    await expect(page.getByRole("button", { name: "Pause timer" })).toBeVisible();
+    await page.getByRole("region", { name: "Timer" }).getByRole("button", { name: "Stop timer" }).click();
+    await expect(page.getByRole("region", { name: "Timer" }).getByRole("button", { name: "Start timer" })).toBeVisible();
+    await expect(page.getByText("Homepage wireframes")).toBeVisible();
+
+    // Manual entry yesterday 09:00-11:30, then an overlapping one is refused
+    const y = new Date(Date.now() - 864e5);
+    const day = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
+    const addTime = async (start: string, end: string, desc: string) => {
+      await page.getByRole("button", { name: "Add time" }).first().click();
+      const dlg = page.getByRole("dialog");
+      await dlg.getByLabel("What did you work on?").fill(desc);
+      await dlg.getByRole("button", { name: /No project/ }).click();
+      await page.getByRole("option", { name: /Website redesign/ }).click();
+      await dlg.getByLabel("Date").fill(day);
+      await dlg.getByLabel("Start").fill(start);
+      await dlg.getByLabel("End").fill(end);
+      await dlg.getByRole("button", { name: "Add time" }).click();
+    };
+    await page.goto(`/app/${slug}/time?week=${day}`);
+    await addTime("09:00", "11:30", "Client workshop");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByText("Client workshop")).toBeVisible();
+    await addTime("10:00", "12:00", "Overlapping entry");
+    await expect(page.getByRole("dialog").getByRole("alert").first()).toContainText("overlaps another entry");
+    await page.keyboard.press("Escape");
+
+    // Report shows the billable total and amount (2.5h x $120 = $300 + timer seconds)
+    await page.goto(`/app/${slug}/reports?range=last_30`);
+    await expect(page.getByRole("table").getByText("Website redesign")).toBeVisible();
+    await expect(page.getByRole("table").getByText(/\$300/).first()).toBeVisible();
+
+    // CSV export
+    const [csv] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "CSV" }).click()]);
+    expect(csv.suggestedFilename()).toMatch(/\.csv$/);
+    // PDF export
+    const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "PDF" }).click()]);
+    expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
+
+    // Share link with a password, opened in a signed-out context
+    await page.getByRole("button", { name: "New link" }).click();
+    const dlg = page.getByRole("dialog");
+    await dlg.getByLabel("Title").fill("Acme monthly report");
+    await dlg.getByLabel("Client").selectOption({ label: "Acme Corp" });
+    await dlg.getByLabel(/^Password/).fill("acme-secret");
+    await dlg.getByRole("button", { name: "Create link" }).click();
+    const url = await dlg.getByLabel("Share link").inputValue();
+    expect(url).toMatch(/\/r\/[A-Za-z0-9_-]{40,}/);
+
+    const guest = await context.browser()!.newContext();
+    const g = await guest.newPage();
+    await g.goto(url);
+    await expect(g.getByRole("heading", { name: "Acme monthly report" })).toBeVisible();
+    await g.getByLabel("Password", { exact: true }).fill("wrong");
+    await g.getByRole("button", { name: "View report" }).click();
+    await expect(g.locator("main").getByRole("alert")).toContainText("isn't right");
+    await g.getByLabel("Password", { exact: true }).fill("acme-secret");
+    await g.getByRole("button", { name: "View report" }).click();
+    await expect(g.getByText("Client workshop")).toBeVisible();
+    const robots = (await g.request.get(url)).headers()["x-robots-tag"];
+    expect(robots).toContain("noindex");
+    await guest.close();
+  });
+});

@@ -1,0 +1,610 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { runAction, inWorkspace, str, bool, type ActionState } from "@/server/actions";
+import { getSessionUser, destroyAllSessions, destroySession, requireUser } from "@/server/auth/session";
+import { withSystem, withUser } from "@/server/db/context";
+import { UserError } from "@/server/errors";
+import { requestMeta, appUrl } from "@/server/request";
+import { sendEmail } from "@/server/email";
+import { verifyPassword } from "@/server/crypto";
+import * as ws from "@/server/services/workspace";
+import * as time from "@/server/services/time";
+import * as share from "@/server/services/share";
+import * as shots from "@/server/services/screenshots";
+import { markAllRead } from "@/server/services/notifications";
+import { changePassword } from "@/server/services/auth";
+import { audit } from "@/server/services/audit";
+import {
+  email as emailSchema,
+  hoursToMinutes,
+  isoDate,
+  moneyCents,
+  optionalUuid,
+  password as passwordSchema,
+  personName,
+  role as roleSchema,
+  slug as slugSchema,
+  timezone as tzSchema,
+  uuid,
+} from "@/lib/validation";
+import { PROJECT_COLORS } from "@/lib/format";
+import { ROLE_LABEL } from "@/lib/roles";
+
+const done = (message?: string, data?: Record<string, unknown>): ActionState => ({ ok: true, message, data, at: Date.now() });
+const refresh = (slug: string, sub = "") => revalidatePath(`/app/${slug}${sub}`, "layout");
+
+/* ------------------------------------------------------------------------- */
+/* Workspace lifecycle                                                        */
+/* ------------------------------------------------------------------------- */
+
+export async function createWorkspaceAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const user = await requireUser();
+    const input = z
+      .object({
+        name: z.string().trim().min(1, "Name your workspace.").max(80),
+        slug: slugSchema,
+        timezone: tzSchema,
+        currency: z.string().regex(/^[A-Z]{3}$/),
+        weekStart: z.coerce.number().int().min(0).max(6),
+      })
+      .parse({
+        name: str(fd, "name"),
+        slug: str(fd, "slug"),
+        timezone: str(fd, "timezone"),
+        currency: str(fd, "currency") ?? "USD",
+        weekStart: str(fd, "weekStart") ?? "1",
+      });
+    await withUser(user.id, (tx) => ws.createWorkspace(tx, user.id, input));
+    redirect(`/app/${input.slug}?welcome=1`);
+  });
+}
+
+export async function updateWorkspaceAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const section = str(fd, "section");
+    if (section === "capture") {
+      const input = z
+        .object({ interval: z.coerce.number().int().min(2).max(60), retention: z.coerce.number().int().min(1).max(365) })
+        .parse({ interval: str(fd, "interval"), retention: str(fd, "retention") });
+      await inWorkspace(slug, (tx, ctx) =>
+        ws.updateWorkspace(tx, ctx, {
+          screenshotsEnabled: bool(fd, "enabled"),
+          screenshotIntervalMin: input.interval,
+          screenshotRetentionDays: input.retention,
+        }),
+      );
+    } else {
+      const input = z
+        .object({
+          name: z.string().trim().min(1).max(80),
+          timezone: tzSchema,
+          currency: z.string().regex(/^[A-Z]{3}$/, "Use a 3-letter currency code."),
+          weekStart: z.coerce.number().int().min(0).max(6),
+          defaultRate: moneyCents,
+        })
+        .parse({
+          name: str(fd, "name"),
+          timezone: str(fd, "timezone"),
+          currency: (str(fd, "currency") ?? "").toUpperCase(),
+          weekStart: str(fd, "weekStart"),
+          defaultRate: str(fd, "defaultRate"),
+        });
+      await inWorkspace(slug, (tx, ctx) =>
+        ws.updateWorkspace(tx, ctx, {
+          name: input.name,
+          timezone: input.timezone,
+          currency: input.currency,
+          weekStart: input.weekStart,
+          defaultRateCents: input.defaultRate,
+          requireApproval: bool(fd, "requireApproval"),
+        }),
+      );
+    }
+    refresh(slug);
+    return done("Settings saved");
+  });
+}
+
+export async function deleteWorkspaceAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => ws.deleteWorkspace(tx, ctx, str(fd, "confirm") ?? ""));
+    redirect("/app");
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Members                                                                    */
+/* ------------------------------------------------------------------------- */
+
+export async function inviteAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const input = z
+      .object({ email: emailSchema, role: roleSchema, clientId: optionalUuid })
+      .parse({ email: str(fd, "email"), role: str(fd, "role"), clientId: str(fd, "clientId") });
+    const user = await getSessionUser();
+    const res = await inWorkspace(slug, async (tx, ctx) => ({ ...(await ws.createInvitation(tx, ctx, input)), workspaceName: ctx.workspace.name }));
+    const link = `${appUrl()}/invite/${res.token}`;
+    const mail = await sendEmail({
+      to: input.email,
+      subject: `${user?.name ?? "Someone"} invited you to ${res.workspaceName} on HourPath`,
+      heading: `Join ${res.workspaceName} on HourPath`,
+      body: `${user?.name ?? "A teammate"} invited you as ${ROLE_LABEL[input.role].toLowerCase()}. The invitation is valid for 7 days.`,
+      cta: { label: "Accept invitation", href: link },
+    });
+    refresh(slug, "/team");
+    return done(mail.ok ? `Invitation sent to ${input.email}` : "Invitation created. Email isn't configured, so share the link yourself.", {
+      link,
+      emailed: mail.ok && !("devLink" in mail && mail.devLink),
+    });
+  });
+}
+
+export async function revokeInviteAction(slug: string, id: string): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => ws.revokeInvitation(tx, ctx, uuid.parse(id)));
+    refresh(slug, "/team");
+    return done("Invitation withdrawn");
+  });
+}
+
+export async function updateMemberAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const input = z
+      .object({ id: uuid, role: roleSchema.optional(), rate: moneyCents, clientId: optionalUuid })
+      .parse({ id: str(fd, "id"), role: str(fd, "role") || undefined, rate: str(fd, "rate"), clientId: str(fd, "clientId") });
+    await inWorkspace(slug, (tx, ctx) =>
+      ws.updateMember(tx, ctx, input.id, { role: input.role, rateCents: fd.has("rate") ? input.rate : undefined, clientId: input.clientId ?? null }),
+    );
+    refresh(slug, "/team");
+    return done("Member updated");
+  });
+}
+
+export async function setMemberStatusAction(slug: string, id: string, status: "active" | "deactivated"): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => ws.setMemberStatus(tx, ctx, uuid.parse(id), status));
+    refresh(slug, "/team");
+    return done(status === "active" ? "Access restored" : "Access removed. Their time stays in reports.");
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Clients, projects, tasks                                                   */
+/* ------------------------------------------------------------------------- */
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => (v ? v : null));
+
+export async function saveClientAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const input = z
+      .object({
+        id: optionalUuid,
+        name: z.string().trim().min(1, "Give the client a name.").max(120),
+        contactName: optionalText(120),
+        contactEmail: z
+          .string()
+          .trim()
+          .optional()
+          .transform((v) => (v ? v : null))
+          .pipe(emailSchema.nullable()),
+        notes: optionalText(2000),
+      })
+      .parse({ id: str(fd, "id"), name: str(fd, "name"), contactName: str(fd, "contactName"), contactEmail: str(fd, "contactEmail"), notes: str(fd, "notes") });
+    const id = await inWorkspace(slug, (tx, ctx) => ws.saveClient(tx, ctx, input));
+    refresh(slug);
+    return done(input.id ? "Client updated" : "Client added", { id });
+  });
+}
+
+export async function archiveClientAction(slug: string, id: string, archived: boolean): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => ws.setClientArchived(tx, ctx, uuid.parse(id), archived));
+    refresh(slug);
+    return done(archived ? "Client archived" : "Client restored");
+  });
+}
+
+export async function saveProjectAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const budgetType = str(fd, "budgetType") ?? "none";
+    const input = z
+      .object({
+        id: optionalUuid,
+        name: z.string().trim().min(1, "Give the project a name.").max(120),
+        description: optionalText(2000),
+        clientId: optionalUuid,
+        color: z.enum(PROJECT_COLORS),
+        rate: moneyCents,
+        budgetHours: hoursToMinutes,
+        budgetMoney: moneyCents,
+        deadline: z
+          .string()
+          .optional()
+          .transform((v) => (v ? v : null))
+          .pipe(isoDate.nullable()),
+        visibility: z.enum(["workspace", "members"]),
+      })
+      .parse({
+        id: str(fd, "id"),
+        name: str(fd, "name"),
+        description: str(fd, "description"),
+        clientId: str(fd, "clientId"),
+        color: str(fd, "color") ?? "signal",
+        rate: str(fd, "rate"),
+        budgetHours: budgetType === "hours" ? str(fd, "budgetHours") : undefined,
+        budgetMoney: budgetType === "money" ? str(fd, "budgetMoney") : undefined,
+        deadline: str(fd, "deadline"),
+        visibility: str(fd, "visibility") ?? "workspace",
+      });
+    const memberIds = fd.getAll("members").filter((v): v is string => typeof v === "string" && uuid.safeParse(v).success);
+    const id = await inWorkspace(slug, (tx, ctx) =>
+      ws.saveProject(tx, ctx, {
+        id: input.id,
+        name: input.name,
+        description: input.description,
+        clientId: input.clientId ?? null,
+        color: input.color,
+        billable: bool(fd, "billable"),
+        rateCents: input.rate,
+        budgetMinutes: input.budgetHours,
+        budgetCents: input.budgetMoney,
+        deadline: input.deadline,
+        visibility: input.visibility,
+        memberIds: fd.has("membersSubmitted") ? memberIds : undefined,
+      }),
+    );
+    refresh(slug);
+    return done(input.id ? "Project updated" : "Project created", { id });
+  });
+}
+
+export async function archiveProjectAction(slug: string, id: string, archived: boolean): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => ws.setProjectArchived(tx, ctx, uuid.parse(id), archived));
+    refresh(slug);
+    return done(archived ? "Project archived" : "Project restored");
+  });
+}
+
+export async function saveTaskAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const input = z
+      .object({
+        id: optionalUuid,
+        projectId: uuid,
+        name: z.string().trim().min(1, "Name the task.").max(160),
+        assigneeId: optionalUuid,
+        estimate: hoursToMinutes,
+      })
+      .parse({ id: str(fd, "id"), projectId: str(fd, "projectId"), name: str(fd, "name"), assigneeId: str(fd, "assigneeId"), estimate: str(fd, "estimate") });
+    await inWorkspace(slug, (tx, ctx) =>
+      ws.saveTask(tx, ctx, { id: input.id, projectId: input.projectId, name: input.name, assigneeId: input.assigneeId ?? null, estimateMinutes: input.estimate }),
+    );
+    refresh(slug);
+    return done(input.id ? "Task updated" : "Task added");
+  });
+}
+
+export async function setTaskStatusAction(slug: string, id: string, status: "open" | "done"): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => ws.setTaskStatus(tx, ctx, uuid.parse(id), status));
+    refresh(slug);
+    return done();
+  });
+}
+
+export async function deleteTaskAction(slug: string, id: string): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => ws.deleteTask(tx, ctx, uuid.parse(id)));
+    refresh(slug);
+    return done("Task deleted");
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Timer and entries                                                          */
+/* ------------------------------------------------------------------------- */
+
+const timerFields = z.object({
+  projectId: optionalUuid,
+  taskId: optionalUuid,
+  description: z.string().max(2000).optional(),
+  billable: z.boolean().optional(),
+});
+
+export async function timerAction(
+  slug: string,
+  op: "start" | "stop" | "pause" | "resume" | "update" | "switch",
+  payload: { projectId?: string; taskId?: string; description?: string; billable?: boolean; clientRequestId?: string } = {},
+): Promise<ActionState> {
+  return runAction(async () => {
+    const input = timerFields.parse({ ...payload, projectId: payload.projectId || undefined, taskId: payload.taskId || undefined });
+    const res = await inWorkspace(slug, async (tx, ctx) => {
+      switch (op) {
+        case "start":
+        case "switch":
+          return time.startTimer(tx, ctx, { ...input, clientRequestId: uuid.parse(payload.clientRequestId), switchFrom: op === "switch" });
+        case "stop":
+          return time.stopTimer(tx, ctx);
+        case "pause":
+          return time.pauseTimer(tx, ctx);
+        case "resume":
+          return time.resumeTimer(tx, ctx);
+        case "update":
+          return time.updateRunning(tx, ctx, input);
+      }
+    });
+    refresh(slug);
+    const capped = res && typeof res === "object" && "capped" in res && res.capped;
+    return done(capped ? "Timer stopped. It ran over 24 hours, so it was capped at 24h. Adjust the entry if needed." : undefined);
+  });
+}
+
+function parseLocal(date: string | undefined, t: string | undefined, offsetMinutes: number) {
+  // The browser sends wall-clock date/time plus its UTC offset; the server builds the instant.
+  if (!date || !t || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(t)) return new Date(NaN);
+  const utc = Date.parse(`${date}T${t}:00Z`);
+  return new Date(utc + offsetMinutes * 60_000);
+}
+
+export async function saveEntryAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const offset = Number(str(fd, "tzOffset") ?? "0");
+    if (!Number.isFinite(offset) || Math.abs(offset) > 16 * 60) throw new UserError("Couldn't read your time zone.");
+    const date = str(fd, "date");
+    const startedAt = parseLocal(date, str(fd, "start"), offset);
+    let endedAt = parseLocal(date, str(fd, "end"), offset);
+    // An end time earlier than the start means the entry ran past midnight.
+    if (endedAt <= startedAt && str(fd, "end") !== str(fd, "start")) endedAt = new Date(endedAt.getTime() + 864e5);
+    const base = timerFields.parse({
+      projectId: str(fd, "projectId") || undefined,
+      taskId: str(fd, "taskId") || undefined,
+      description: str(fd, "description") ?? "",
+      billable: bool(fd, "billable"),
+    });
+    const id = str(fd, "id");
+    if (id) {
+      await inWorkspace(slug, (tx, ctx) => time.updateEntry(tx, ctx, uuid.parse(id), { ...base, startedAt, endedAt }));
+    } else {
+      await inWorkspace(slug, (tx, ctx) =>
+        time.createManualEntry(tx, ctx, {
+          ...base,
+          startedAt,
+          endedAt,
+          clientRequestId: uuid.parse(str(fd, "clientRequestId")),
+          userId: str(fd, "userId") || undefined,
+        }),
+      );
+    }
+    refresh(slug);
+    return done(id ? "Entry updated" : "Time added");
+  });
+}
+
+export async function deleteEntryAction(slug: string, id: string): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => time.deleteEntry(tx, ctx, uuid.parse(id)));
+    refresh(slug);
+    return done("Entry deleted");
+  });
+}
+
+export async function continueEntryAction(slug: string, entryId: string, clientRequestId: string): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, async (tx, ctx) => {
+      const e = await tx.one<{ project_id: string | null; task_id: string | null; description: string; billable: boolean }>(
+        `SELECT project_id, task_id, description, billable FROM time_entries WHERE id = $1 AND workspace_id = $2 AND user_id = $3`,
+        [uuid.parse(entryId), ctx.workspace.id, ctx.userId],
+      );
+      if (!e) throw new UserError("That entry isn't yours to continue.");
+      return time.startTimer(tx, ctx, {
+        projectId: e.project_id,
+        taskId: e.task_id,
+        description: e.description,
+        billable: e.billable,
+        clientRequestId: uuid.parse(clientRequestId),
+        switchFrom: true,
+      });
+    });
+    refresh(slug);
+    return done("Timer started");
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Timesheets                                                                 */
+/* ------------------------------------------------------------------------- */
+
+export async function submitTimesheetAction(slug: string, weekStart: string): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => time.submitTimesheet(tx, ctx, isoDate.parse(weekStart)));
+    refresh(slug, "/timesheets");
+    return done("Timesheet submitted for review");
+  });
+}
+
+export async function reviewTimesheetAction(
+  slug: string,
+  userId: string,
+  weekStart: string,
+  decision: "approved" | "rejected" | "reopen",
+  note?: string,
+): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) =>
+      time.reviewTimesheet(tx, ctx, { userId: uuid.parse(userId), weekStart: isoDate.parse(weekStart), decision, note: note?.slice(0, 500) }),
+    );
+    refresh(slug, "/timesheets");
+    return done(decision === "approved" ? "Timesheet approved" : decision === "rejected" ? "Sent back with your note" : "Week reopened");
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Share links                                                                */
+/* ------------------------------------------------------------------------- */
+
+export async function createShareAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const input = z
+      .object({
+        title: z.string().trim().min(1, "Give the report a title.").max(120),
+        clientId: optionalUuid,
+        projectId: optionalUuid,
+        dateFrom: isoDate,
+        dateTo: isoDate,
+        password: z
+          .string()
+          .max(200)
+          .optional()
+          .transform((v) => (v ? v : null))
+          .pipe(z.string().min(6, "Use at least 6 characters.").nullable()),
+        expires: z.enum(["7", "30", "90", "never"]),
+      })
+      .parse({
+        title: str(fd, "title"),
+        clientId: str(fd, "clientId"),
+        projectId: str(fd, "projectId"),
+        dateFrom: str(fd, "dateFrom"),
+        dateTo: str(fd, "dateTo"),
+        password: str(fd, "password"),
+        expires: str(fd, "expires") ?? "30",
+      });
+    const res = await inWorkspace(slug, (tx, ctx) =>
+      share.createShareLink(tx, ctx, {
+        ...input,
+        showMembers: bool(fd, "showMembers"),
+        showDescriptions: bool(fd, "showDescriptions"),
+        showAmounts: bool(fd, "showAmounts"),
+        expiresInDays: input.expires === "never" ? null : Number(input.expires),
+      }),
+    );
+    refresh(slug, "/reports");
+    return done("Share link created", { url: `${appUrl()}/r/${res.token}` });
+  });
+}
+
+export async function revokeShareAction(slug: string, id: string): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => share.revokeShareLink(tx, ctx, uuid.parse(id)));
+    refresh(slug, "/reports");
+    return done("Link revoked. It stops working immediately.");
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Screen captures                                                            */
+/* ------------------------------------------------------------------------- */
+
+export async function deleteScreenshotAction(slug: string, id: string): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => shots.deleteScreenshot(tx, ctx, uuid.parse(id)));
+    refresh(slug, "/captures");
+    return done("Capture deleted");
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Notifications                                                              */
+/* ------------------------------------------------------------------------- */
+
+export async function markNotificationsReadAction(slug: string): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => markAllRead(tx, ctx.userId, ctx.workspace.id));
+    refresh(slug);
+    return done();
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Account                                                                    */
+/* ------------------------------------------------------------------------- */
+
+export async function updateProfileAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const user = await requireUser();
+    const input = z
+      .object({ name: personName, timezone: tzSchema, theme: z.enum(["system", "light", "dark"]) })
+      .parse({ name: str(fd, "name"), timezone: str(fd, "timezone"), theme: str(fd, "theme") ?? "system" });
+    await withUser(user.id, (tx) =>
+      tx.q(`UPDATE users SET name=$2, timezone=$3, theme=$4, updated_at=now() WHERE id=$1`, [user.id, input.name, input.timezone, input.theme]),
+    );
+    revalidatePath("/app", "layout");
+    return done("Profile saved");
+  });
+}
+
+export async function changePasswordAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const user = await requireUser();
+    const next = passwordSchema.parse(str(fd, "next"));
+    if (next !== str(fd, "confirm")) throw new UserError("The new passwords don't match.", "confirm");
+    await changePassword(user.id, str(fd, "current") ?? "", next, await requestMeta());
+    await destroyAllSessions(user.id, true);
+    return done("Password changed. Other devices were signed out.");
+  });
+}
+
+export async function signOutEverywhereAction(): Promise<ActionState> {
+  return runAction(async () => {
+    const user = await requireUser();
+    await destroyAllSessions(user.id, true);
+    return done("Signed out of all other devices");
+  });
+}
+
+/**
+ * Deletes the account: personal data is removed, the email is released, and
+ * time already recorded in shared workspaces stays with that workspace under
+ * "Deleted user". Owners must delete or hand over their workspaces first.
+ */
+export async function deleteAccountAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const user = await requireUser();
+    const pw = await withSystem((tx) => tx.one<{ password_hash: string }>(`SELECT password_hash FROM users WHERE id=$1`, [user.id]));
+    if (!(await verifyPassword(str(fd, "password") ?? "", pw?.password_hash))) throw new UserError("That password is incorrect.", "password");
+    await withSystem(async (tx) => {
+      const owned = await tx.q<{ name: string; members: number }>(
+        `SELECT w.name, (SELECT count(*)::int FROM memberships m WHERE m.workspace_id = w.id) AS members FROM workspaces w WHERE w.owner_id = $1`,
+        [user.id],
+      );
+      const shared = owned.filter((w) => w.members > 1);
+      if (shared.length) {
+        throw new UserError(`You own ${shared.map((w) => `"${w.name}"`).join(", ")} with other people in it. Delete those workspaces first.`);
+      }
+      await tx.q(`DELETE FROM workspaces WHERE owner_id = $1`, [user.id]); // solo workspaces
+      await tx.q(`DELETE FROM sessions WHERE user_id = $1`, [user.id]);
+      await tx.q(`DELETE FROM email_tokens WHERE user_id = $1`, [user.id]);
+      await tx.q(`DELETE FROM screenshots WHERE user_id = $1`, [user.id]);
+      await tx.q(`DELETE FROM notifications WHERE user_id = $1`, [user.id]);
+      // Stop any running timer so time doesn't keep accruing after deletion.
+      await tx.q(
+        `UPDATE time_entries
+            SET paused_seconds = paused_seconds + CASE WHEN pause_started_at IS NOT NULL
+                  THEN floor(greatest(0, extract(epoch FROM (least(now(), started_at + interval '24 hours') - pause_started_at))))::int ELSE 0 END,
+                pause_started_at = NULL,
+                ended_at = greatest(started_at + interval '1 second', date_trunc('second', least(now(), started_at + interval '24 hours'))),
+                updated_at = now()
+          WHERE user_id = $1 AND ended_at IS NULL AND deleted_at IS NULL`,
+        [user.id],
+      );
+      await tx.q(`UPDATE memberships SET status = 'deactivated' WHERE user_id = $1`, [user.id]);
+      await tx.q(
+        `UPDATE users SET email = 'deleted-' || id || '@deleted.invalid', name = 'Deleted user', password_hash = NULL,
+                deleted_at = now(), updated_at = now() WHERE id = $1`,
+        [user.id],
+      );
+      await audit(tx, { actorId: user.id, action: "account.deleted" });
+    });
+    await destroySession();
+    redirect("/?account=deleted");
+  });
+}

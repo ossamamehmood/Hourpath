@@ -1,0 +1,98 @@
+import "server-only";
+import type { Tx } from "../db";
+import { can } from "@/lib/roles";
+import { ForbiddenError, NotFoundError, UserError } from "../errors";
+import { open, seal } from "../vault";
+import { audit } from "./audit";
+import type { WsCtx } from "./workspace";
+
+const MAX_BYTES = 600_000;
+
+/**
+ * Stores one browser screen capture. Accepted only when:
+ *  - the workspace has capture enabled
+ *  - the uploader has a timer running in this workspace and it isn't paused
+ *  - the previous capture is older than (interval - 30s), so a script can't flood it
+ * Images are encrypted with AES-256-GCM before they reach the database.
+ */
+export async function storeScreenshot(
+  tx: Tx,
+  ctx: WsCtx,
+  input: { bytes: Buffer; mime: "image/jpeg" | "image/webp"; width: number; height: number },
+) {
+  if (!ctx.workspace.screenshots_enabled) throw new ForbiddenError("Screen capture is turned off for this workspace.");
+  if (!can(ctx.role, "time.track")) throw new ForbiddenError();
+  if (input.bytes.length === 0 || input.bytes.length > MAX_BYTES) throw new UserError("Capture is too large.");
+  if (input.width > 4096 || input.height > 4096 || input.width < 16 || input.height < 16) throw new UserError("Unexpected image size.");
+  const entry = await tx.one<{ id: string; paused: boolean }>(
+    `SELECT id, (pause_started_at IS NOT NULL) AS paused FROM time_entries
+      WHERE user_id = $1 AND workspace_id = $2 AND ended_at IS NULL AND deleted_at IS NULL`,
+    [ctx.userId, ctx.workspace.id],
+  );
+  if (!entry) throw new UserError("Captures are only saved while your timer is running.");
+  if (entry.paused) throw new UserError("Captures are not saved while the timer is paused.");
+  const recent = await tx.one(
+    `SELECT 1 FROM screenshots WHERE user_id = $1 AND workspace_id = $2
+        AND captured_at > now() - make_interval(secs => $3)`,
+    [ctx.userId, ctx.workspace.id, ctx.workspace.screenshot_interval_min * 60 - 30],
+  );
+  if (recent) throw new UserError("Too soon since the last capture.");
+
+  const id = crypto.randomUUID();
+  const sealed = seal(input.bytes, `${ctx.workspace.id}:${id}`);
+  await tx.q(
+    `INSERT INTO screenshots (id, workspace_id, user_id, time_entry_id, mime, width, height, bytes, data)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [id, ctx.workspace.id, ctx.userId, entry.id, input.mime, input.width, input.height, input.bytes.length, sealed],
+  );
+  // Retention runs opportunistically on every write, plus the daily cron.
+  await tx.q(
+    `DELETE FROM screenshots WHERE workspace_id = $1 AND captured_at < now() - make_interval(days => $2)`,
+    [ctx.workspace.id, ctx.workspace.screenshot_retention_days],
+  );
+  return { id };
+}
+
+export async function listScreenshots(tx: Tx, ctx: WsCtx, opts: { userId?: string; day?: string }) {
+  const target = opts.userId ?? ctx.userId;
+  if (target !== ctx.userId && !can(ctx.role, "screenshots.view_all")) throw new ForbiddenError();
+  return tx.q<{ id: string; captured_at: Date; width: number; height: number; bytes: number; project_name: string | null; description: string | null }>(
+    `SELECT s.id, s.captured_at, s.width, s.height, s.bytes, p.name AS project_name, e.description
+       FROM screenshots s LEFT JOIN time_entries e ON e.id = s.time_entry_id LEFT JOIN projects p ON p.id = e.project_id
+       JOIN workspaces w ON w.id = s.workspace_id
+      WHERE s.workspace_id = $1 AND s.user_id = $2
+        AND ($3::date IS NULL OR (s.captured_at AT TIME ZONE w.timezone)::date = $3::date)
+      ORDER BY s.captured_at DESC LIMIT 200`,
+    [ctx.workspace.id, target, opts.day ?? null],
+  );
+}
+
+export async function readScreenshot(tx: Tx, ctx: WsCtx, id: string) {
+  const s = await tx.one<{ user_id: string; mime: string; data: Buffer | Uint8Array }>(
+    `SELECT user_id, mime, data FROM screenshots WHERE id = $1 AND workspace_id = $2`,
+    [id, ctx.workspace.id],
+  );
+  if (!s) throw new NotFoundError("Screenshot");
+  if (s.user_id !== ctx.userId && !can(ctx.role, "screenshots.view_all")) throw new NotFoundError("Screenshot");
+  return { mime: s.mime, body: open(s.data, `${ctx.workspace.id}:${id}`) };
+}
+
+export async function deleteScreenshot(tx: Tx, ctx: WsCtx, id: string) {
+  const s = await tx.one<{ user_id: string }>(`SELECT user_id FROM screenshots WHERE id = $1 AND workspace_id = $2`, [id, ctx.workspace.id]);
+  if (!s) throw new NotFoundError("Screenshot");
+  // The captured person can always delete their own captures.
+  if (s.user_id !== ctx.userId && !can(ctx.role, "screenshots.view_all")) throw new NotFoundError("Screenshot");
+  await tx.q(`DELETE FROM screenshots WHERE id = $1`, [id]);
+  await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "screenshot.deleted", targetType: "screenshot", targetId: id });
+}
+
+/** Daily retention sweep across all workspaces (system context). */
+export async function purgeExpiredScreenshots(tx: Tx) {
+  const r = await tx.q(
+    `DELETE FROM screenshots s USING workspaces w
+      WHERE w.id = s.workspace_id
+        AND s.captured_at < now() - make_interval(days => w.screenshot_retention_days)
+      RETURNING s.id`,
+  );
+  return r.length;
+}
