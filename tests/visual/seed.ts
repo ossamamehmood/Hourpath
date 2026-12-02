@@ -144,6 +144,30 @@ export async function seed(slug: string) {
       VALUES (${ws.id}, ${ws.owner_id}, ${projectRows[1].id}, ${projectRows[1].tasks[1]}, 'Pricing page build', true, 11000,
               now() - interval '47 minutes 12 seconds', 'timer', ${randomUUID()}, ${ws.owner_id})`;
 
+    // Activity levels and app usage per 10-minute slot, as the desktop app
+    // would record them. Deterministic per person and slot.
+    await sql`UPDATE workspaces SET track_activity = true, track_apps = true WHERE id = ${ws.id}`;
+    await sql`
+      INSERT INTO activity_slots (workspace_id, user_id, slot_start, source, active_seconds, keyboard_events, mouse_events, activity_pct)
+      SELECT DISTINCT ON (e.user_id, g.slot) e.workspace_id, e.user_id, g.slot, 'desktop',
+             380 + abs(hashtext(e.user_id::text || g.slot::text)) % 200,
+             300 + abs(hashtext(g.slot::text || e.user_id::text)) % 900,
+             200 + abs(hashtext(e.user_id::text || 'm' || g.slot::text)) % 700,
+             38 + abs(hashtext(e.user_id::text || g.slot::text)) % 55
+        FROM time_entries e
+        CROSS JOIN LATERAL generate_series(to_timestamp(floor(extract(epoch FROM e.started_at) / 600) * 600),
+                                           coalesce(e.ended_at, now()) - interval '1 second', interval '10 minutes') AS g(slot)
+       WHERE e.workspace_id = ${ws.id} AND e.deleted_at IS NULL`;
+    await sql`
+      INSERT INTO app_usage (workspace_id, user_id, slot_start, app_name, seconds)
+      SELECT a.workspace_id, a.user_id, a.slot_start, x.app, x.secs
+        FROM activity_slots a
+        CROSS JOIN LATERAL (VALUES
+          ((ARRAY['Figma','Visual Studio Code','Google Chrome','Notion','Adobe Photoshop'])[1 + abs(hashtext(a.user_id::text || a.slot_start::text)) % 5], 420),
+          ((ARRAY['Slack','Google Chrome','Zoom'])[1 + abs(hashtext(a.slot_start::text)) % 3], 150)
+        ) AS x(app, secs)
+       WHERE a.workspace_id = ${ws.id}`;
+
     // A client share link for Harbor & Pine, this month.
     await sql`
       INSERT INTO share_links (workspace_id, title, token_hash, token_hint, client_id, date_from, date_to,

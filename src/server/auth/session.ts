@@ -18,6 +18,8 @@ export type SessionUser = {
   emailVerified: boolean;
   timezone: string;
   theme: "system" | "light" | "dark";
+  /** Photo version (ms since epoch), or null for initials. */
+  avatarVersion: number | null;
 };
 
 export async function createSession(userId: string) {
@@ -77,8 +79,9 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
       timezone: string;
       theme: SessionUser["theme"];
       last_seen_at: Date;
+      avatar_updated_at: Date | null;
     }>(
-      `SELECT s.user_id, s.last_seen_at, u.email, u.name, u.email_verified_at, u.timezone, u.theme
+      `SELECT s.user_id, s.last_seen_at, u.email, u.name, u.email_verified_at, u.timezone, u.theme, u.avatar_updated_at
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.id = $1 AND s.expires_at > now() AND u.deleted_at IS NULL`,
       [id],
@@ -97,6 +100,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     emailVerified: Boolean(row.email_verified_at),
     timezone: row.timezone,
     theme: row.theme,
+    avatarVersion: row.avatar_updated_at ? new Date(row.avatar_updated_at).getTime() : null,
   };
 });
 

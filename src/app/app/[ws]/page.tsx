@@ -140,7 +140,7 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
                   const live = d.running.find((r) => r.user_id === m.user_id);
                   return (
                     <li key={m.user_id} className="flex items-center gap-3 rounded-xl px-3 py-2.5">
-                      <Avatar name={m.name} size={30} />
+                      <Avatar name={m.name} size={30} userId={m.user_id} version={m.avatar_updated_at} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{m.name}</p>
                         <p className="truncate text-xs text-muted">

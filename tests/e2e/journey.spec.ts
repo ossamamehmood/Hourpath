@@ -154,4 +154,35 @@ test.describe.serial("agency journey", () => {
     expect(robots).toContain("noindex");
     await guest.close();
   });
+
+  test("timeline shows 10-minute slots and deletes one", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("Work email").fill(owner.email);
+    await page.getByLabel("Password", { exact: true }).fill(owner.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL(new RegExp(`/app/${slug}`));
+
+    // Yesterday 09:00-11:30 was added in the previous test: 15 slots.
+    const y = new Date(Date.now() - 864e5);
+    const day = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
+    await page.getByRole("link", { name: "Timeline" }).click();
+    await page.waitForURL(/\/timeline/);
+    await page.goto(`/app/${slug}/timeline?date=${day}`);
+    await expect(page.getByText("2h 30m", { exact: true })).toBeVisible();
+    const deleteButtons = page.getByRole("button", { name: /^Delete / });
+    await expect(deleteButtons).toHaveCount(15);
+
+    // Delete 9:10 to 9:20.
+    await page.getByRole("button", { name: "Delete 9:10 AM to 9:20 AM" }).click();
+    const dlg = page.getByRole("dialog", { name: "Delete this slot?" });
+    await expect(dlg).toBeVisible();
+    await dlg.getByRole("button", { name: "Delete slot" }).click();
+    await expect(page.getByText("Removed 10 min")).toBeVisible();
+    await expect(page.getByText("2h 20m", { exact: true })).toBeVisible();
+    await expect(deleteButtons).toHaveCount(14);
+
+    // The entry was split around the deleted slot.
+    await page.goto(`/app/${slug}/time?week=${day}`);
+    await expect(page.getByText("Client workshop")).toHaveCount(2);
+  });
 });

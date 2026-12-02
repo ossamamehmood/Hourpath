@@ -1,0 +1,153 @@
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, Clock4 } from "lucide-react";
+import { serverNow } from "@/server/clock";
+import { pageQuery } from "@/server/pages/context";
+import { dayBounds, listSlots } from "@/server/services/slots";
+import { listMembers } from "@/server/services/workspace";
+import { can } from "@/lib/roles";
+import { addDays, dayLabel, duration, todayIn } from "@/lib/format";
+import { EmptyState, PageHeader, Panel, PanelHeader, Stat } from "@/components/ui/misc";
+import { MemberPicker, TimelineHours, type HourRow } from "./timeline-client";
+
+export const metadata = { title: "Timeline" };
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function TimelinePage({ params, searchParams }: PageProps<"/app/[ws]/timeline">) {
+  const { ws } = await params;
+  const sp = await searchParams;
+  const data = await pageQuery(ws, async (tx, ctx, user) => {
+    const tz = ctx.workspace.timezone;
+    const today = todayIn(tz);
+    const date = typeof sp.date === "string" && DATE.test(sp.date) && sp.date <= today ? sp.date : today;
+    const viewAll = can(ctx.role, "time.view_all");
+    const target = viewAll && typeof sp.member === "string" && UUID.test(sp.member) ? sp.member : user.id;
+    const bounds = await dayBounds(tx, date, tz);
+    const [day, members] = await Promise.all([
+      listSlots(tx, ctx, { userId: target, ...bounds }),
+      viewAll ? listMembers(tx, ctx) : Promise.resolve([]),
+    ]);
+    return { ctx, user, tz, today, date, viewAll, target, day, members };
+  });
+  const { day, tz, date } = data;
+  const now = serverNow();
+
+  // Group slots into hours in the workspace's time zone: 6 positions per hour.
+  const hourFmt = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" });
+  const minuteFmt = new Intl.DateTimeFormat("en-US", { timeZone: tz, minute: "numeric" });
+  const timeFmt = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" });
+  const hours = new Map<number, HourRow>();
+  for (const s of day.slots) {
+    const at = new Date(s.slotStart);
+    const h = Number(hourFmt.format(at));
+    const pos = Math.floor(Number(minuteFmt.format(at)) / 10);
+    if (!hours.has(h)) {
+      const label = h === 0 ? "12 AM" : h < 12 ? `${h} AM` : h === 12 ? "12 PM" : `${h - 12} PM`;
+      hours.set(h, { hour: h, label, cells: [null, null, null, null, null, null] });
+    }
+    hours.get(h)!.cells[pos] = {
+      ...s,
+      range: `${timeFmt.format(at)} to ${timeFmt.format(new Date(at.getTime() + 600_000))}`,
+      over: at.getTime() + 600_000 <= now,
+    };
+  }
+  const rows = [...hours.values()].sort((a, b) => a.hour - b.hour);
+  const shots = day.slots.reduce((n, s) => n + s.screenshots.length, 0);
+  const targetName = data.target === data.user.id ? "You" : (data.members.find((m) => m.user_id === data.target)?.name ?? "Teammate");
+  const q = (d: string) => `?date=${d}${data.target !== data.user.id ? `&member=${data.target}` : ""}`;
+  const next = addDays(date, 1);
+
+  return (
+    <div className="grid gap-6">
+      <PageHeader
+        eyebrow="Timeline"
+        title={date === data.today ? "Today" : dayLabel(date, { weekday: "long", day: "numeric", month: "long" })}
+        description={`${targetName === "You" ? "Your" : `${targetName}'s`} day in 10-minute slots: tracked time, screenshots, activity and apps.`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {data.viewAll && (
+              <MemberPicker
+                slug={ws}
+                date={date}
+                value={data.target}
+                members={data.members.filter((m) => m.status === "active" && m.role !== "client_viewer").map((m) => ({ id: m.user_id, name: m.user_id === data.user.id ? `${m.name} (you)` : m.name }))}
+              />
+            )}
+            <div className="flex items-center rounded-[10px] border border-line-strong bg-raised">
+              <Link href={q(addDays(date, -1))} className="grid h-10 w-10 place-items-center rounded-l-[10px] hover:bg-sunken" aria-label="Previous day">
+                <ChevronLeft className="h-4 w-4" />
+              </Link>
+              <form method="get" className="flex">
+                {data.target !== data.user.id && <input type="hidden" name="member" value={data.target} />}
+                <input
+                  type="date"
+                  name="date"
+                  defaultValue={date}
+                  max={data.today}
+                  aria-label="Day"
+                  className="h-10 border-x border-line bg-transparent px-2 text-sm outline-none"
+                />
+                <button type="submit" className="sr-only">Go</button>
+              </form>
+              {next <= data.today ? (
+                <Link href={q(next)} className="grid h-10 w-10 place-items-center rounded-r-[10px] hover:bg-sunken" aria-label="Next day">
+                  <ChevronRight className="h-4 w-4" />
+                </Link>
+              ) : (
+                <span className="grid h-10 w-10 place-items-center text-subtle opacity-40" aria-hidden>
+                  <ChevronRight className="h-4 w-4" />
+                </span>
+              )}
+            </div>
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: "Tracked", value: duration(day.trackedSeconds), sub: `${day.slots.length} slots` },
+          {
+            label: "Activity",
+            value: day.activityPct === null ? "No data" : `${day.activityPct}%`,
+            sub: day.activityPct === null ? "Recorded by the desktop app" : "Average across tracked slots",
+          },
+          { label: "Screenshots", value: String(shots), sub: shots ? "Click one to open it" : "None this day" },
+          { label: "Top app", value: day.apps[0]?.name ?? "No data", sub: day.apps[0] ? `${day.apps[0].pct}% of app time` : "Recorded by the desktop app" },
+        ].map((x) => (
+          <div key={x.label} className="rounded-2xl border border-line bg-raised p-5 shadow-1">
+            <Stat label={x.label} value={<span className="block truncate">{x.value}</span>} sub={x.sub} />
+          </div>
+        ))}
+      </div>
+
+      {day.apps.length > 0 && (
+        <Panel>
+          <PanelHeader title="Apps used" description="Share of the time the desktop app saw each app in front." />
+          <ul className="grid gap-2.5 px-5 pb-5">
+            {day.apps.slice(0, 8).map((a) => (
+              <li key={a.name} className="grid grid-cols-[minmax(0,6.5rem)_1fr_auto] items-center gap-3 text-sm sm:grid-cols-[minmax(0,10rem)_1fr_7.5rem]">
+                <span className="truncate">{a.name}</span>
+                <span className="h-2 overflow-hidden rounded-full bg-sunken" aria-hidden>
+                  <span className="block h-full rounded-full bg-[var(--chart-1)]" style={{ width: `${Math.max(2, a.pct)}%` }} />
+                </span>
+                <span className="whitespace-nowrap text-right font-mono text-xs tabular text-muted">
+                  {a.pct}% · {duration(a.seconds)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
+      <Panel>
+        <PanelHeader title="Slots" description={day.canDelete ? "Delete any finished slot to remove that time, its screenshot and its activity." : "Each block is 10 minutes."} />
+        {rows.length === 0 ? (
+          <EmptyState icon={<Clock4 className="h-6 w-6" />} title="Nothing tracked this day" body="Start the timer on the Time page or in the desktop app, and your slots appear here." className="pb-10" />
+        ) : (
+          <TimelineHours slug={ws} userId={data.target} canDelete={day.canDelete} rows={rows} />
+        )}
+      </Panel>
+    </div>
+  );
+}

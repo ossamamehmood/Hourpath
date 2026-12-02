@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.5.0 (December 2, 2026)
+
+Phases 2 and 3 of the 1.0 plan: profiles, 10-minute slots and the Timeline.
+
+### Added
+
+- Profile photos: add one while setting up a workspace or in Account. Cropped and shrunk to 256 px in the browser, checked by its bytes on the server, and visible only to people who share a workspace with you.
+- Timeline: each day in 10-minute slots with tracked time, screenshots, activity % and the top app, plus totals and time per app. Managers can switch between people.
+- Delete a 10-minute slot: trims or splits the entries around it, keeps a running timer running, deletes the slot's screenshot, activity and app data, and records it in the activity log. Respects locked weeks.
+- Tracking policy in Settings: activity levels, app names, window titles (only with app names), and whether people may delete their own slots. Members are notified of every change, in plain words.
+- Screenshots now record their slot and carry a small preview, so galleries load fast.
+- Database (additive only): activity_slots, app_usage, device_tokens, device_codes, and new columns on users, workspaces, screenshots and share_links. A backup branch of the production database was taken in Neon first.
+
+### Fixed
+
+- Dialogs now have accessible names (screen readers announce their title and description).
+
+### Changed
+
+- Captures moved into the Timeline; the old Captures address redirects there.
+
 ## 0.4.0 (December 2, 2026)
 
 Phase 1 of the 1.0 plan: the web app, fixed and checked page by page.

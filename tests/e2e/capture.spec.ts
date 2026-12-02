@@ -35,8 +35,8 @@ test("screen capture saves a real, non-blank image", async ({ page, browserName 
   await page.goto(`/app/${slug}/settings`);
   await page.getByText("Allow optional screen capture").click();
   await expect(page.getByRole("switch", { name: /Allow optional screen capture/ })).toBeChecked();
-  await page.getByRole("button", { name: "Save capture policy" }).click();
-  await expect(page.getByRole("button", { name: "Save capture policy" })).toBeEnabled();
+  await page.getByRole("button", { name: "Save tracking policy" }).click();
+  await expect(page.getByRole("button", { name: "Save tracking policy" })).toBeEnabled();
   await page.reload();
   await expect(page.getByRole("switch", { name: /Allow optional screen capture/ })).toBeChecked();
 

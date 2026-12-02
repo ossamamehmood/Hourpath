@@ -4,6 +4,7 @@ import { requireUser } from "@/server/auth/session";
 import { myWorkspaces } from "@/server/pages/context";
 import { Logo } from "@/components/brand/logo";
 import { Panel, PanelHeader } from "@/components/ui/misc";
+import { AvatarUploader } from "@/components/app/avatar-uploader";
 import { AccountForms } from "./account-forms";
 
 export const metadata = { title: "Account" };
@@ -25,6 +26,12 @@ export default async function AccountPage() {
           <h1 className="mt-2 font-display text-[32px] font-semibold">Your account</h1>
           <p className="mt-1 text-sm text-muted">{user.email}</p>
         </div>
+        <Panel>
+          <PanelHeader title="Profile photo" description="Shown to people in your workspaces, next to your name and time." />
+          <div className="px-5 pb-5">
+            <AvatarUploader userId={user.id} name={user.name} version={user.avatarVersion} />
+          </div>
+        </Panel>
         <AccountForms user={{ name: user.name, timezone: user.timezone, theme: user.theme }} />
         <Panel>
           <PanelHeader title="Your data" description="Export your time from Reports in any workspace (CSV or PDF). Workspace owners control workspace data; deleting your account removes your personal details and sessions." />

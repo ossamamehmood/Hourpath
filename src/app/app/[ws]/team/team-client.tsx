@@ -13,7 +13,7 @@ import { inviteAction, revokeInviteAction, setMemberStatusAction, updateMemberAc
 import { ROLE_HINT, ROLE_LABEL, type Role } from "@/lib/roles";
 import { money, relative } from "@/lib/format";
 
-type Member = { membershipId: string; userId: string; name: string; email: string; role: Role; status: "active" | "deactivated"; rateCents: number | null; clientId: string | null; clientName: string | null; joinedAt: string };
+type Member = { membershipId: string; userId: string; name: string; avatarVersion: number | null; email: string; role: Role; status: "active" | "deactivated"; rateCents: number | null; clientId: string | null; clientName: string | null; joinedAt: string };
 type Invite = { id: string; email: string; role: Role; expiresAt: string; clientName: string | null };
 
 export function InviteButton({ slug, roles, clients }: { slug: string; roles: Role[]; clients: { id: string; name: string }[] }) {
@@ -128,7 +128,7 @@ export function MembersTable({
       <ul className="divide-y divide-[var(--line)]">
         {members.map((m) => (
           <li key={m.membershipId} className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 ${m.status === "deactivated" ? "opacity-60" : ""}`}>
-            <Avatar name={m.name} size={34} />
+            <Avatar name={m.name} size={34} userId={m.userId} version={m.avatarVersion} />
             <div className="min-w-0 flex-1 basis-48">
               <p className="truncate text-sm font-medium">
                 {m.name} {m.userId === currentUserId && <span className="font-normal text-subtle">(you)</span>}

@@ -20,6 +20,10 @@ export type Workspace = {
   screenshot_interval_min: number;
   screenshot_retention_days: number;
   require_timesheet_approval: boolean;
+  track_activity: boolean;
+  track_apps: boolean;
+  track_window_titles: boolean;
+  allow_slot_delete: boolean;
 };
 
 export type WsCtx = {
@@ -38,6 +42,7 @@ export async function loadCtx(tx: Tx, userId: string, slug: string): Promise<WsC
   const row = await tx.one<Workspace & { role: Role; client_id: string | null }>(
     `SELECT w.id, w.name, w.slug, w.owner_id, w.timezone, w.week_start, w.currency, w.default_rate_cents,
             w.screenshots_enabled, w.screenshot_interval_min, w.screenshot_retention_days, w.require_timesheet_approval,
+            w.track_activity, w.track_apps, w.track_window_titles, w.allow_slot_delete,
             m.role, m.client_id
        FROM workspaces w JOIN memberships m ON m.workspace_id = w.id
       WHERE w.slug = $1 AND m.user_id = $2 AND m.status = 'active'`,
@@ -106,6 +111,10 @@ export async function updateWorkspace(
     screenshotsEnabled: boolean;
     screenshotIntervalMin: number;
     screenshotRetentionDays: number;
+    trackActivity: boolean;
+    trackApps: boolean;
+    trackWindowTitles: boolean;
+    allowSlotDelete: boolean;
   }>,
 ) {
   assertCan(ctx, "workspace.manage");
@@ -120,11 +129,17 @@ export async function updateWorkspace(
     screenshots_enabled: input.screenshotsEnabled ?? w.screenshots_enabled,
     screenshot_interval_min: input.screenshotIntervalMin ?? w.screenshot_interval_min,
     screenshot_retention_days: input.screenshotRetentionDays ?? w.screenshot_retention_days,
+    track_activity: input.trackActivity ?? w.track_activity,
+    track_apps: input.trackApps ?? w.track_apps,
+    // Window titles are only kept when app tracking is on.
+    track_window_titles: (input.trackApps ?? w.track_apps) && (input.trackWindowTitles ?? w.track_window_titles),
+    allow_slot_delete: input.allowSlotDelete ?? w.allow_slot_delete,
   };
   await tx.q(
     `UPDATE workspaces SET name=$2, timezone=$3, currency=$4, week_start=$5, default_rate_cents=$6,
             require_timesheet_approval=$7, screenshots_enabled=$8, screenshot_interval_min=$9,
-            screenshot_retention_days=$10, updated_at=now()
+            screenshot_retention_days=$10, track_activity=$11, track_apps=$12, track_window_titles=$13,
+            allow_slot_delete=$14, updated_at=now()
       WHERE id=$1`,
     [
       w.id,
@@ -137,9 +152,17 @@ export async function updateWorkspace(
       next.screenshots_enabled,
       next.screenshot_interval_min,
       next.screenshot_retention_days,
+      next.track_activity,
+      next.track_apps,
+      next.track_window_titles,
+      next.allow_slot_delete,
     ],
   );
+  const trackingChange =
+    next.track_activity !== w.track_activity || next.track_apps !== w.track_apps || next.track_window_titles !== w.track_window_titles;
   const screenshotChange =
+    trackingChange ||
+    next.allow_slot_delete !== w.allow_slot_delete ||
     next.screenshots_enabled !== w.screenshots_enabled ||
     next.screenshot_interval_min !== w.screenshot_interval_min ||
     next.screenshot_retention_days !== w.screenshot_retention_days;
@@ -148,10 +171,18 @@ export async function updateWorkspace(
     actorId: ctx.userId,
     action: screenshotChange ? "screenshots.settings_changed" : "workspace.updated",
     metadata: screenshotChange
-      ? { enabled: next.screenshots_enabled, interval: next.screenshot_interval_min, retention: next.screenshot_retention_days }
+      ? {
+          enabled: next.screenshots_enabled,
+          interval: next.screenshot_interval_min,
+          retention: next.screenshot_retention_days,
+          activity: next.track_activity,
+          apps: next.track_apps,
+          windowTitles: next.track_window_titles,
+          slotDelete: next.allow_slot_delete,
+        }
       : {},
   });
-  if (screenshotChange && next.screenshots_enabled !== w.screenshots_enabled) {
+  if (screenshotChange && (next.screenshots_enabled !== w.screenshots_enabled || trackingChange)) {
     // Everyone who tracks time is told when capture is switched on or off.
     const members = await tx.q<{ user_id: string }>(
       `SELECT user_id FROM memberships WHERE workspace_id = $1 AND status = 'active' AND role <> 'client_viewer' AND user_id <> $2`,
@@ -162,13 +193,23 @@ export async function updateWorkspace(
         workspaceId: w.id,
         userId: m.user_id,
         kind: "screenshots",
-        title: next.screenshots_enabled
-          ? "Your workspace turned on optional screen capture. Nothing is captured unless you start sharing."
-          : "Screen capture was turned off for this workspace.",
+        title: trackingDescription(next),
         href: `/app/${w.slug}/time`,
       });
     }
   }
+}
+
+/** One sentence telling members exactly what the workspace now tracks. */
+function trackingDescription(w: { screenshots_enabled: boolean; track_activity: boolean; track_apps: boolean; track_window_titles: boolean }) {
+  const parts = [
+    w.screenshots_enabled && "screenshots",
+    w.track_activity && "activity levels (counts of keyboard and mouse use, never what you type)",
+    w.track_apps && (w.track_window_titles ? "app names and window titles" : "app names"),
+  ].filter(Boolean);
+  return parts.length
+    ? `Tracking settings changed. While your timer runs, this workspace now records ${parts.join(", ")}.`
+    : "Tracking settings changed. This workspace no longer records screenshots, activity or apps.";
 }
 
 export async function deleteWorkspace(tx: Tx, ctx: WsCtx, confirmName: string) {
@@ -203,12 +244,13 @@ export type MemberRow = {
   client_id: string | null;
   client_name: string | null;
   joined_at: Date;
+  avatar_updated_at: Date | null;
 };
 
 export async function listMembers(tx: Tx, ctx: WsCtx) {
   const rows = await tx.q<MemberRow>(
     `SELECT m.id AS membership_id, u.id AS user_id, u.name, u.email, m.role, m.status, m.rate_cents, m.client_id,
-            c.name AS client_name, m.created_at AS joined_at
+            c.name AS client_name, m.created_at AS joined_at, u.avatar_updated_at
        FROM memberships m JOIN users u ON u.id = m.user_id
        LEFT JOIN clients c ON c.id = m.client_id
       WHERE m.workspace_id = $1

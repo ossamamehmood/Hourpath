@@ -13,6 +13,7 @@ import * as ws from "@/server/services/workspace";
 import * as time from "@/server/services/time";
 import * as share from "@/server/services/share";
 import * as shots from "@/server/services/screenshots";
+import * as slots from "@/server/services/slots";
 import { markAllRead } from "@/server/services/notifications";
 import { changePassword } from "@/server/services/auth";
 import { audit } from "@/server/services/audit";
@@ -74,6 +75,10 @@ export async function updateWorkspaceAction(slug: string, _: ActionState, fd: Fo
           screenshotsEnabled: bool(fd, "enabled"),
           screenshotIntervalMin: input.interval,
           screenshotRetentionDays: input.retention,
+          trackActivity: bool(fd, "activity"),
+          trackApps: bool(fd, "apps"),
+          trackWindowTitles: bool(fd, "windowTitles"),
+          allowSlotDelete: bool(fd, "slotDelete"),
         }),
       );
     } else {
@@ -395,6 +400,16 @@ export async function deleteEntryAction(slug: string, id: string): Promise<Actio
     await inWorkspace(slug, (tx, ctx) => time.deleteEntry(tx, ctx, uuid.parse(id)));
     refresh(slug);
     return done("Entry deleted");
+  });
+}
+
+/** Deletes one 10-minute slot of someone's time (and its screenshot and activity). */
+export async function deleteSlotAction(slug: string, userId: string, slotStartIso: string): Promise<ActionState> {
+  return runAction(async () => {
+    const slotStart = z.string().datetime({ offset: true }).parse(slotStartIso);
+    const removed = await inWorkspace(slug, (tx, ctx) => slots.deleteSlot(tx, ctx, { userId: uuid.parse(userId), slotStart: new Date(slotStart) }));
+    refresh(slug);
+    return done(removed > 0 ? `Removed ${Math.round(removed / 60)} min` : "Slot cleared");
   });
 }
 

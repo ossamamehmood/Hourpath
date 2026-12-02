@@ -7,7 +7,7 @@ import {
   Bell,
   Briefcase,
   CalendarDays,
-  Camera,
+  GalleryHorizontalEnd,
   Check,
   ChevronsUpDown,
   FolderKanban,
@@ -40,7 +40,7 @@ type Props = {
   slug: string;
   workspaceName: string;
   role: Role;
-  user: { name: string; email: string; emailVerified: boolean };
+  user: { id: string; name: string; email: string; emailVerified: boolean; avatarVersion: number | null };
   workspaces: { slug: string; name: string; role: Role }[];
   running: RunningDTO | null;
   serverNow: number;
@@ -67,7 +67,7 @@ export function AppShell(props: Props) {
     { href: `${base}/clients`, label: "Clients", icon: Briefcase, show: role !== "freelancer" },
     { href: `${base}/reports`, label: "Reports", icon: BarChart3, show: true },
     { href: `${base}/team`, label: "Team", icon: Users, show: role !== "client_viewer" },
-    { href: `${base}/captures`, label: "Captures", icon: Camera, show: props.capturesEnabled && can(role, "time.track") },
+    { href: `${base}/timeline`, label: "Timeline", icon: GalleryHorizontalEnd, show: can(role, "time.track") || can(role, "time.view_all") },
     { href: `${base}/activity`, label: "Activity log", icon: ScrollText, show: can(role, "audit.view") },
     { href: `${base}/settings`, label: "Settings", icon: Settings, show: can(role, "workspace.manage") },
   ].filter((n) => n.show);
@@ -268,7 +268,7 @@ function UserMenu({ user, role }: { user: Props["user"]; role: Role }) {
       label="Account"
       trigger={(p) => (
         <button {...p} className="ml-1 rounded-full ring-offset-2 ring-offset-[var(--bg)] transition hover:ring-2 hover:ring-line-strong" aria-label="Account menu">
-          <Avatar name={user.name} size={32} />
+          <Avatar name={user.name} size={32} userId={user.id} version={user.avatarVersion} />
         </button>
       )}
     >

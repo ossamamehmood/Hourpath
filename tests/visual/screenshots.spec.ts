@@ -44,6 +44,7 @@ test.describe.serial("README screenshots", () => {
     await shoot(page, "projects", `/app/${slug}/projects`);
     await shoot(page, "timesheets", `/app/${slug}/timesheets`);
     await shoot(page, "team", `/app/${slug}/team`);
+    await shoot(page, "timeline", `/app/${slug}/timeline`);
     await shoot(page, "client-report", `/r/${SHARE_TOKEN}`);
 
     // Marketing hero, signed out.

@@ -17,7 +17,7 @@
  */
 
 export type CaptureResult =
-  | { ok: true; blob: Blob; width: number; height: number }
+  | { ok: true; blob: Blob; thumb: Blob | null; width: number; height: number }
   | { ok: false; reason: "blank" | "ended" | "unsupported" | "error" };
 
 const MAX_WIDTH = 1600;
@@ -203,7 +203,12 @@ export class CaptureEngine {
           octx.drawImage(frame as CanvasImageSource, 0, 0, cw, ch);
           const blob = (await encode(out, "image/webp", 0.72)) ?? (await encode(out, "image/jpeg", 0.72));
           if (!blob) return { ok: false, reason: "error" };
-          return { ok: true, blob, width: cw, height: ch };
+          // A 320 px preview for galleries (WebP only; skipped if unsupported).
+          const tw = Math.min(320, cw);
+          const tc = canvas(tw, Math.round((ch * tw) / cw));
+          (tc.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D).drawImage(out as CanvasImageSource, 0, 0, tc.width, tc.height);
+          const thumb = await encode(tc, "image/webp", 0.6);
+          return { ok: true, blob, thumb: thumb?.type === "image/webp" ? thumb : null, width: cw, height: ch };
         } finally {
           frame.close();
         }

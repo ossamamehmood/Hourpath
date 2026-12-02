@@ -96,7 +96,7 @@ test("every page is free of layout glitches", async ({ page }) => {
     `/app/${slug}/reports?range=last_30`,
     `/app/${slug}/team`,
     `/app/${slug}/settings`,
-    `/app/${slug}/captures`,
+    `/app/${slug}/timeline`,
     `/app/${slug}/activity`,
     `/app/account`,
     `/r/${SHARE_TOKEN}`,
