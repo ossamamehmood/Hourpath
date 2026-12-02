@@ -83,5 +83,5 @@ GitHub sometimes delivers a push notification to Vercel late. On December 2, a d
 
 1. Bump the version in `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/tauri.conf.json` and `src/lib/desktop.ts`.
 2. Merge to `main` and wait for the "Desktop app" workflow to pass.
-3. Tag the merge commit `desktop-vX.Y.Z` and push the tag. The workflow publishes `HourPath-Setup-x64.exe` and `SHA256SUMS.txt` to GitHub Releases, and `/download` always points at the latest one.
+3. On GitHub, open Releases → Draft a new release. Type the tag `desktop-vX.Y.Z` (choose "Create new tag on publish", target `main`), give it any title and click Publish. About 20 minutes later the workflow has built, tested and attached `HourPath-Setup-x64.exe` and `SHA256SUMS.txt`, and `/download` points at it. (Pushing the tag from git does the same.)
 

@@ -48,6 +48,6 @@ Tip: if you also build the website on the same machine, set `CARGO_TARGET_DIR` t
 
 ## Release
 
-GitHub Actions (`.github/workflows/desktop.yml`) builds and tests every change on Windows, installs the result silently and checks it starts. Pushing a tag `desktop-vX.Y.Z` publishes `HourPath-Setup-x64.exe` and `SHA256SUMS.txt` to GitHub Releases. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` first.
+GitHub Actions (`.github/workflows/desktop.yml`) builds and tests every change on Windows, installs the result silently and checks it starts. Publishing a GitHub release tagged `desktop-vX.Y.Z` (or pushing that tag) attaches `HourPath-Setup-x64.exe` and `SHA256SUMS.txt` to it. Steps are in `docs/DEPLOYMENT.md`. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` first.
 
 The installer isn't code-signed yet, so Windows SmartScreen shows a warning the first time. Signing needs a certificate; see `docs/KNOWN_LIMITATIONS.md`.
