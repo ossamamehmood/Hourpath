@@ -2,4 +2,6 @@
 export const DESKTOP_VERSION = "1.0.0";
 export const DESKTOP_RELEASES_URL = "https://github.com/ossamamehmood/Hourpath/releases";
 export const DESKTOP_DOWNLOAD_URL = `${DESKTOP_RELEASES_URL}/latest/download/HourPath-Setup-x64.exe`;
+/** Same-site link every Download button uses: redirects to the newest installer. */
+export const DESKTOP_DIRECT_PATH = "/download/windows";
 export const DESKTOP_CHECKSUMS_URL = `${DESKTOP_RELEASES_URL}/latest/download/SHA256SUMS.txt`;
