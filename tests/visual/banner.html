@@ -1,0 +1,55 @@
+<!doctype html>
+<!--
+  README banner source. Rendered to docs/assets/banner-{light,dark}.png by
+  tests/visual/banner.spec.ts. Open with ?theme=dark for the dark version.
+-->
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: "Bricolage"; src: url("../../src/fonts/BricolageGrotesque-opsz.woff2") format("woff2"); font-weight: 200 800; }
+  @font-face { font-family: "Geist"; src: url("../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "GeistMono"; src: url("../../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; }
+  :root { --paper: #f5f5f0; --ink: #0b0c0a; --muted: #5d5f57; --line: #dcdcd2; --signal: #c3ea3b; --shot-border: #d9d9cf; }
+  :root[data-theme="dark"] { --paper: #0b0c0a; --ink: #f2f2ec; --muted: #a3a59b; --line: #26271f; --shot-border: #2c2d26; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; background: var(--paper); color: var(--ink); }
+  body { position: relative; font-family: "Geist", system-ui, sans-serif; }
+  .grid { position: absolute; inset: 0; background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% 64px; opacity: .55; }
+  .route { position: absolute; left: 96px; top: 0; width: 4px; height: 100%; }
+  .copy { position: absolute; left: 136px; top: 88px; width: 560px; }
+  .brand { display: flex; align-items: center; gap: 14px; font-family: "Bricolage"; font-weight: 650; font-size: 34px; letter-spacing: -0.045em; }
+  .brand svg { width: 48px; height: 48px; }
+  h1 { margin-top: 64px; font-family: "Bricolage"; font-weight: 700; font-size: 104px; line-height: .9; letter-spacing: -0.055em; font-variation-settings: "opsz" 96; }
+  p { margin-top: 32px; font-size: 25px; line-height: 1.4; color: var(--muted); max-width: 480px; }
+  .meta { position: absolute; left: 136px; bottom: 56px; font-family: "GeistMono"; font-size: 17px; color: var(--muted); letter-spacing: .01em; }
+  .shot { position: absolute; left: 730px; top: 96px; width: 900px; border-radius: 18px; border: 1px solid var(--shot-border);
+          box-shadow: 0 40px 80px -30px rgba(11,12,10,.35), 0 12px 24px -12px rgba(11,12,10,.18); }
+  .node { position: absolute; left: 86px; width: 24px; height: 24px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 8px color-mix(in oklab, var(--signal) 30%, transparent); }
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  <svg class="route" viewBox="0 0 4 640" preserveAspectRatio="none"><line x1="2" y1="0" x2="2" y2="640" stroke="currentColor" stroke-width="4" /></svg>
+  <div class="node" style="top: 470px"></div>
+  <div class="copy">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M9 4.75V27.25" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" />
+        <path d="M9 17.25c0-4.4 3.2-7.25 7.25-7.25s7 2.85 7 7.25v2.5" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" />
+        <circle cx="23.25" cy="25.75" r="2.75" fill="#c3ea3b" />
+      </svg>
+      hourpath
+    </div>
+    <h1>Every hour<br />has a path.</h1>
+    <p>Project time tracking for agencies, studios and remote teams.</p>
+  </div>
+  <div class="meta">hourpath.vercel.app</div>
+  <img class="shot" id="shot" alt="" />
+  <script>
+    const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    document.getElementById("shot").src = `../../docs/assets/screens/dashboard-${theme}.png`;
+  </script>
+</body>
+</html>
