@@ -13,6 +13,18 @@ async function signUp(page: Page, u: typeof owner) {
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
+// Fail on any Content Security Policy violation, so the CSP is proven
+// against every screen this journey touches.
+const cspViolations: string[] = [];
+test.beforeEach(({ page }) => {
+  page.on("console", (m) => {
+    if (/Content Security Policy|violates the following/i.test(m.text())) cspViolations.push(m.text());
+  });
+});
+test.afterEach(() => {
+  expect(cspViolations, "CSP violations").toEqual([]);
+});
+
 test.describe.serial("agency journey", () => {
   test("sign up, create a workspace, land on the dashboard", async ({ page }) => {
     await signUp(page, owner);

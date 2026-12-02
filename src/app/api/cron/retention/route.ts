@@ -1,7 +1,17 @@
+import { timingSafeEqual } from "node:crypto";
 import { withSystem } from "@/server/db/context";
 import { purgeExpiredScreenshots } from "@/server/services/screenshots";
 
 export const runtime = "nodejs";
+
+/** Constant-time check of "Authorization: Bearer <CRON_SECRET>". */
+function authorized(header: string | null) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || !header) return false;
+  const a = Buffer.from(header);
+  const b = Buffer.from(`Bearer ${secret}`);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /**
  * Daily housekeeping (vercel.json cron): screenshot retention, expired
@@ -9,8 +19,7 @@ export const runtime = "nodejs";
  * Vercel sends "Authorization: Bearer $CRON_SECRET".
  */
 export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!authorized(req.headers.get("authorization"))) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
   const result = await withSystem(async (tx) => {

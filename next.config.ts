@@ -1,6 +1,35 @@
 import type { NextConfig } from "next";
 
+// Next.js streams inline bootstrap scripts, and the theme script must run
+// before paint, so script-src allows 'unsafe-inline'. Everything else is
+// locked to this origin: no third-party scripts, no framing, no plugins, and
+// forms can only post back here. See docs/SECURITY.md.
+const isDev = process.env.NODE_ENV !== "production";
+const onVercel = Boolean(process.env.VERCEL);
+// Vercel's preview toolbar (comments, feedback) loads from vercel.live.
+const toolbar = process.env.VERCEL_ENV === "preview" ? " https://vercel.live" : "";
+
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}${toolbar}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  `connect-src 'self'${toolbar}`,
+  "media-src 'self' blob:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  toolbar ? `frame-src${toolbar}` : "frame-src 'none'",
+  "frame-ancestors 'none'",
+  ...(onVercel ? ["upgrade-insecure-requests"] : []),
+].join("; ");
+
 const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
