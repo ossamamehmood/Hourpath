@@ -1,0 +1,30 @@
+name: Bug report
+description: Something in HourPath doesn't work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Security problem? Please don't file it here. Follow [SECURITY.md](../blob/main/SECURITY.md) instead."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Go to Reports\n2. Pick Last month\n3. ..."
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Browser and device
+      placeholder: Chrome 131 on macOS, Safari on iPhone 15
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else

@@ -146,7 +146,7 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
         <label className="grid gap-1 text-xs text-muted">
           Billable
           <select name="billable" defaultValue={f.billable} className="h-9 rounded-lg border border-line-strong bg-raised px-2 text-sm text-fg">
-            <option value="all">All time</option>
+            <option value="all">All entries</option>
             <option value="billable">Billable</option>
             <option value="nonbillable">Non-billable</option>
           </select>

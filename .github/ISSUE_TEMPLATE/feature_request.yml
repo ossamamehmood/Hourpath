@@ -1,0 +1,20 @@
+name: Feature idea
+description: Suggest something that would make HourPath better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+  - type: dropdown
+    id: role
+    attributes:
+      label: Your role in a workspace
+      options: [Owner or admin, Project manager or lead, Employee, Freelancer, Client]

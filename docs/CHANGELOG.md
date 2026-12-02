@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.0 (December 2, 2026)
+
+Launch on Neon, a security pass, and the repository's public face.
+
+### Added
+
+- Production database on Neon (Vercel Marketplace, free plan), with separate database branches for preview deployments.
+- `/api/health` reports database reachability, the RLS role in use and schema presence.
+- Content Security Policy, plus Cross-Origin-Opener-Policy and Cross-Origin-Resource-Policy.
+- Security end-to-end suite (headers, API auth and CSRF, share links, health output); the journey test fails on any CSP violation.
+- CI on GitHub Actions (types, lint, unit, end-to-end, `npm audit`), Dependabot, issue and pull request templates.
+- README with banner, light and dark screenshots generated from the real app (`tests/visual`), architecture diagram; `SECURITY.md` and `CONTRIBUTING.md`.
+
+### Fixed
+
+- Open redirect through a crafted share-link token in the password form.
+- Share-link passwords could be guessed from many IPs; there is now a per-link limit too.
+- Cron secret is compared in constant time.
+- Reports: the billable filter's "all" option was labelled "All time"; it now reads "All entries".
+- Money always shows cents, so amounts line up in tables.
+- Without an email provider, the unclearable "confirm your email" banner is hidden and the reset page explains what to do.
+
 ## 0.2.0 (December 2, 2026)
 
 First complete build of HourPath.

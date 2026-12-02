@@ -22,13 +22,14 @@ Role matrix in `src/lib/roles.ts`, enforced in services (`assertCan`). The UI on
 
 - All inputs validated with Zod on the server.
 - Server actions: POST-only, Next.js Origin/Host check, SameSite cookies. Route handlers that change state check same-origin explicitly.
+- Bound server-action arguments are treated as untrusted (they round-trip through the browser). The share-link unlock action validates the token's format before using it, which closes an open redirect found in the December 2026 review.
 - React escapes output; no `dangerouslySetInnerHTML` except the static theme script.
 - CSV export neutralises formula injection (`=`, `+`, `-`, `@`).
 - Uploads checked by magic bytes, size, dimensions.
 
 ## Rate limiting
 
-Postgres-backed fixed windows: sign-up 8/h per IP; login 10/15min per account and 30/15min per IP; password reset 4/h per account and 10/h per IP; verification resend 5/h; share-link password 10/15min; captures 40/h.
+Postgres-backed fixed windows: sign-up 8/h per IP; login 10/15min per account and 30/15min per IP; password reset 4/h per account and 10/h per IP; verification resend 5/h; share-link password 10/15min per IP and 60/h per link; captures 40/h.
 
 ## Client links
 
@@ -43,7 +44,21 @@ Postgres-backed fixed windows: sign-up 8/h per IP; login 10/15min per account an
 
 ## Headers
 
-`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, HSTS, a `Permissions-Policy` allowing only same-origin display capture.
+- `Content-Security-Policy`: `default-src 'self'`, no third-party scripts, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, `upgrade-insecure-requests` on Vercel. `script-src` allows `'unsafe-inline'` because Next.js streams inline bootstrap scripts and the theme script runs before paint; moving to per-request nonces would make every page dynamic. Previews also allow `https://vercel.live` for the Vercel toolbar.
+- `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`.
+- `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, HSTS with preload, and a `Permissions-Policy` allowing only same-origin display capture. `X-Powered-By` is removed.
+
+## Health endpoint
+
+`/api/health` reports whether the database is reachable, whether queries run as the restricted `hourpath_app` role, and whether the schema exists. It never returns connection details (an end-to-end test checks this).
+
+## Cron
+
+`/api/cron/retention` requires `Authorization: Bearer $CRON_SECRET`, compared in constant time.
+
+## Tests
+
+`tests/e2e/security.spec.ts` checks the header baseline on public pages, that cron and workspace APIs refuse anonymous and cross-site callers, that unknown share links reveal nothing, and that health output has no secrets. The main journey test fails on any CSP violation. CI also runs `npm audit` on every pull request, and Dependabot proposes updates weekly.
 
 ## Audit log
 
@@ -61,4 +76,4 @@ Neon keeps point-in-time history for the database (window depends on the Neon pl
 
 ## Known gaps
 
-See `KNOWN_LIMITATIONS.md` (no 2FA/SSO yet, no CSP header yet, email deliverability depends on a verified domain).
+See `KNOWN_LIMITATIONS.md` (no 2FA/SSO yet, CSP allows inline scripts, email deliverability depends on a verified domain).
