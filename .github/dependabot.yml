@@ -1,14 +1,24 @@
 version: 2
 updates:
+  # One grouped pull request a week for npm packages.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+      day: monday
+    open-pull-requests-limit: 3
     groups:
-      minor-and-patch:
+      npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Major upgrades are done by hand: they need code changes and testing.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  # GitHub Actions, grouped, monthly.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
