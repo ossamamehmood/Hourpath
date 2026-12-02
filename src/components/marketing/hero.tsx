@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
+import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
+import { useReduceMotion } from "@/lib/use-client-value";
 import { Square } from "lucide-react";
 import { clock } from "@/lib/format";
 
@@ -16,7 +17,7 @@ const SESSIONS = [
 ];
 
 function Words({ text, delay = 0 }: { text: string; delay?: number }) {
-  const reduce = useReducedMotion();
+  const reduce = useReduceMotion();
   return (
     <span className="block">
       {text.split(" ").map((w, i) => (
@@ -46,7 +47,7 @@ function LiveClock({ start }: { start: number }) {
 }
 
 export function Hero() {
-  const reduce = useReducedMotion();
+  const reduce = useReduceMotion();
   const card = useRef<HTMLDivElement>(null);
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
@@ -81,7 +82,7 @@ export function Hero() {
                 Follow a day in HourPath
               </a>
             </div>
-            <p className="mt-5 text-[13px] text-subtle">Free during early access. No card, no install, works in your browser.</p>
+            <p className="mt-5 text-[13px] text-subtle">Free during early access. No card. Works in your browser, with an optional Windows app.</p>
           </motion.div>
         </div>
 

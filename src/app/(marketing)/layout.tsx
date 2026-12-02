@@ -23,6 +23,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
             <Link href="/#clients" className="text-muted hover:text-fg">Client reports</Link>
             <Link href="/#pricing" className="text-muted hover:text-fg">Pricing</Link>
             <Link href="/#faq" className="text-muted hover:text-fg">FAQ</Link>
+            <Link href="/download" className="text-muted hover:text-fg">Download for Windows</Link>
           </nav>
           <nav aria-label="Account" className="grid content-start gap-2.5 text-[14px]">
             <p className="font-medium">Account</p>

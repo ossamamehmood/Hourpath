@@ -4,21 +4,34 @@ export const metadata = { title: "Privacy policy", alternates: { canonical: "/pr
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="December 2, 2026">
+    <LegalPage title="Privacy policy" updated="December 3, 2026">
       <h2>What we collect</h2>
       <ul>
         <li>Account details: your name, email address, a hashed password and your time zone.</li>
         <li>Work data your workspace enters: clients, projects, tasks, rates, budgets and time entries with their descriptions.</li>
         <li>Security records: hashed IP addresses and browser type for sign-ins, client-link views and sensitive changes, kept in an activity log.</li>
-        <li>Optional screen captures, only if your workspace turns the feature on and you choose to share your screen while your timer runs.</li>
+        <li>Optional screenshots, only if your workspace turns them on and only while your timer runs.</li>
+        <li>
+          Optional, from the Windows app only: an activity level for each 10-minute block (a count of key presses and mouse events, never which keys), the names of the apps you
+          used, and, if your workspace also allows it, their window titles. Window titles can include the titles of web pages you have open.
+        </li>
+        <li>For each computer running the Windows app: its name, app version and when it last connected, so you can sign it out from Account settings.</li>
       </ul>
       <h2>What we never collect</h2>
-      <p>We don&apos;t record keystrokes, typed text, clipboard contents, audio, browsing history, or the apps you use. We don&apos;t use advertising trackers.</p>
-      <h2>Screen captures</h2>
       <p>
-        Capture is off by default. When an admin allows it, each person decides whether to share their screen through their browser&apos;s own permission prompt, and the browser shows that
-        sharing is active. Still images are taken at the interval the workspace sets, only while that person&apos;s timer is running and not paused. Images are encrypted before storage,
-        visible only to the person captured and workspace admins, deleted automatically after the workspace&apos;s retention period, and can be deleted early by the person captured.
+        We don&apos;t record what you type, which keys you press, clipboard contents, audio or web addresses. Nothing is recorded while your timer is stopped or paused. We
+        don&apos;t use advertising trackers.
+      </p>
+      <h2>Screenshots, activity and apps</h2>
+      <p>
+        All of these are off by default and switched on per workspace by its owner or an admin. Everyone in the workspace is notified when the settings change. In the browser, each
+        person shares their screen through the browser&apos;s own permission prompt, and the browser shows that sharing is active. The Windows app shows what it records before it
+        starts and takes screenshots of every screen at random times, averaging the interval the workspace sets.
+      </p>
+      <p>
+        Screenshots are encrypted before storage, visible only to the person captured and workspace admins, and deleted automatically after the workspace&apos;s retention period. If the
+        workspace allows it, people can delete any 10-minute block of their own time, which removes its screenshots, activity and app data too. The server checks the workspace settings
+        on every upload, so a modified app can&apos;t collect more than the workspace allows.
       </p>
       <h2>Who can see your data</h2>
       <p>

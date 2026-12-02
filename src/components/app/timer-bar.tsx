@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReduceMotion } from "@/lib/use-client-value";
 import { CircleDollarSign, Pause, Play, Square, WifiOff } from "lucide-react";
 import { clock } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -21,7 +22,7 @@ type Props = {
 
 export function TimerBar({ slug, running: initial, serverNow, projects, tasks, elsewhere }: Props) {
   const t = useTimerController(slug, initial, serverNow);
-  const reduce = useReducedMotion();
+  const reduce = useReduceMotion();
   const r = t.running;
   const isRunning = Boolean(r);
   const paused = Boolean(r?.pauseStartedAt);

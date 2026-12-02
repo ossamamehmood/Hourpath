@@ -33,3 +33,21 @@ export function browserTimeZone() {
 export function useBrowserTimeZone() {
   return useClientValue(browserTimeZone, "UTC");
 }
+
+const REDUCE = "(prefers-reduced-motion: reduce)";
+function subscribeReduce(cb: () => void) {
+  const mq = window.matchMedia(REDUCE);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+
+/**
+ * Hydration-safe "prefers reduced motion". Motion's own useReducedMotion reads
+ * the setting during the first client render, so a server-rendered page
+ * hydrates with different starting styles (React error #418). This reports
+ * "no preference" until hydration is done, then the real setting. Movement is
+ * still suppressed from the start by <MotionConfig reducedMotion="user">.
+ */
+export function useReduceMotion(): boolean {
+  return useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE).matches, () => false);
+}

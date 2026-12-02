@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReduceMotion } from "@/lib/use-client-value";
 import { dayLabel, duration, hours } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
@@ -19,7 +20,7 @@ function niceMax(v: number) {
  * Answers: "how much did we work each day, and how much of it can we bill?"
  */
 export function DailyBars({ data, height = 180, today }: { data: Day[]; height?: number; today?: string }) {
-  const reduce = useReducedMotion();
+  const reduce = useReduceMotion();
   const [hover, setHover] = useState<number | null>(null);
   const max = useMemo(() => niceMax(Math.max(...data.map((d) => d.seconds), 0)), [data]);
   const ticks = [0, 0.5, 1].map((f) => f * max);
