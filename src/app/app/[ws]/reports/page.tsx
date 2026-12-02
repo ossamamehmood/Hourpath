@@ -432,6 +432,7 @@ export default async function ReportsPage({
               .filter((p) => !p.archived_at)
               .map((p) => ({ id: p.id, name: p.name, clientId: p.client_id }))}
             defaults={{ from: f.from, to: f.to, clientId: f.clientIds?.[0] }}
+            tracking={{ screenshots: ctx.workspace.screenshots_enabled, activity: ctx.workspace.track_activity, apps: ctx.workspace.track_apps }}
             now={serverNow()}
             links={data.links.map((l) => ({
               id: l.id,
@@ -443,6 +444,7 @@ export default async function ReportsPage({
               period: `${dayLabel(l.date_from, { month: "short", day: "numeric" })} – ${dayLabel(l.date_to, { month: "short", day: "numeric" })}`,
               hasPassword: l.has_password,
               extras: [l.show_screenshots && "screenshots", l.show_activity && "activity", l.show_apps && "apps"].filter((x): x is string => Boolean(x)),
+              show: { members: l.show_members, descriptions: l.show_descriptions, amounts: l.show_amounts, screenshots: l.show_screenshots, activity: l.show_activity, apps: l.show_apps },
               expiresAt: l.expires_at
                 ? new Date(l.expires_at).toISOString()
                 : null,

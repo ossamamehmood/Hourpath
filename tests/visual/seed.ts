@@ -3,7 +3,9 @@
  * the UI audit. Every name, client and number here is sample data.
  * SEED_DATABASE_URL must be a role that bypasses RLS (seeding only).
  */
-import { createHash, randomUUID } from "node:crypto";
+import { createCipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import postgres from "postgres";
 
@@ -175,12 +177,33 @@ export async function seed(slug: string): Promise<string> {
         ) AS x(app, secs)
        WHERE a.workspace_id = ${ws.id}`;
 
+    // Screenshots for the last few working days, one screen per tracked slot,
+    // encrypted the same way the app does (the test server's key).
+    await sql`UPDATE workspaces SET screenshots_enabled = true, screenshot_interval_min = 10 WHERE id = ${ws.id}`;
+    const fixtures = ["canvas", "code", "board"].map((n) => readFileSync(path.join(__dirname, "fixtures", `screen-${n}.jpg`)));
+    const slots = await sql<{ entry_id: string; user_id: string; slot: Date }[]>`
+      SELECT e.id AS entry_id, e.user_id, g.slot
+        FROM time_entries e
+        CROSS JOIN LATERAL generate_series(to_timestamp(ceil(extract(epoch FROM e.started_at) / 600) * 600),
+                                           e.ended_at - interval '10 minutes', interval '10 minutes') AS g(slot)
+       WHERE e.workspace_id = ${ws.id} AND e.ended_at IS NOT NULL AND e.started_at > now() - interval '4 days'
+       ORDER BY g.slot LIMIT 600`;
+    for (const [i, s] of slots.entries()) {
+      const id = randomUUID();
+      const img = fixtures[(i + s.user_id.charCodeAt(0)) % fixtures.length];
+      const at = new Date(new Date(s.slot).getTime() + (60 + (i * 37) % 420) * 1000);
+      await sql`
+        INSERT INTO screenshots (id, workspace_id, user_id, time_entry_id, captured_at, slot_start, mime, width, height, bytes, data, source, screen_index)
+        VALUES (${id}, ${ws.id}, ${s.user_id}, ${s.entry_id}, ${at}, ${s.slot}, 'image/jpeg', 1280, 800, ${img.length},
+                ${sealForTest(img, `${ws.id}:${id}`)}, 'desktop', 0)`;
+    }
+
     // A client share link for Harbor & Pine, this month.
     await sql`
       INSERT INTO share_links (workspace_id, title, token_hash, token_hint, client_id, date_from, date_to,
-                               show_members, show_descriptions, show_amounts, created_by, show_activity, show_apps)
+                               show_members, show_descriptions, show_amounts, created_by, show_activity, show_apps, show_screenshots)
       VALUES (${ws.id}, 'Harbor & Pine: progress report', ${createHash("sha256").update(SHARE_TOKEN).digest("hex")},
-              ${SHARE_TOKEN.slice(-4)}, ${clientIds[0]}, now()::date - 13, now()::date, true, true, true, ${ws.owner_id}, true, true)`;
+              ${SHARE_TOKEN.slice(-4)}, ${clientIds[0]}, now()::date - 13, now()::date, true, true, true, ${ws.owner_id}, true, true, true)`;
 
     // Two signed-in desktop apps, and a pending browser-approval code.
     await sql`
@@ -197,3 +220,12 @@ export async function seed(slug: string): Promise<string> {
   return SHARE_TOKEN;
 }
 
+/** Same format as src/server/vault.ts, with the e2e server's fixed key. */
+function sealForTest(plain: Buffer, aad: string) {
+  const key = process.env.SCREENSHOT_ENCRYPTION_KEY ? Buffer.from(process.env.SCREENSHOT_ENCRYPTION_KEY, "base64") : Buffer.alloc(32, 7);
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", key, iv);
+  c.setAAD(Buffer.from(aad));
+  const body = Buffer.concat([c.update(plain), c.final()]);
+  return Buffer.concat([Buffer.from([1]), iv, c.getAuthTag(), body]);
+}

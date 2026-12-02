@@ -511,6 +511,23 @@ export async function createShareAction(slug: string, _: ActionState, fd: FormDa
   });
 }
 
+export async function updateShareAction(slug: string, id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) =>
+      share.updateShareLinkVisibility(tx, ctx, uuid.parse(id), {
+        showMembers: bool(fd, "showMembers"),
+        showDescriptions: bool(fd, "showDescriptions"),
+        showAmounts: bool(fd, "showAmounts"),
+        showScreenshots: bool(fd, "showScreenshots"),
+        showActivity: bool(fd, "showActivity"),
+        showApps: bool(fd, "showApps"),
+      }),
+    );
+    refresh(slug, "/reports");
+    return done("Saved. The client sees the change next time they open or refresh the link.");
+  });
+}
+
 export async function revokeShareAction(slug: string, id: string): Promise<ActionState> {
   return runAction(async () => {
     await inWorkspace(slug, (tx, ctx) => share.revokeShareLink(tx, ctx, uuid.parse(id)));
