@@ -424,6 +424,14 @@ async function publicDay(tx: Tx, link: LinkRecord, day: string): Promise<PublicD
   };
 }
 
+/** Link-preview fetchers, crawlers and scripts, by user agent. */
+const AUTOMATED_UA =
+  /bot\b|bot\/|crawl|spider|slurp|facebookexternalhit|facebot|whatsapp|slack|discord|telegram|twitterbot|linkedin|skype|embedly|outlook-ios|preview|bingpreview|google-(read-aloud|safety)|python-requests|python-urllib|curl\/|wget\/|go-http-client|okhttp|axios|node-fetch|undici/i;
+
+export function isAutomatedVisitor(userAgent: string) {
+  return !userAgent.trim() || AUTOMATED_UA.test(userAgent);
+}
+
 /** Must be called inside withSystem. */
 export async function openPublicReport(
   tx: Tx,
@@ -466,7 +474,9 @@ export async function openPublicReport(
       return { status: "password", title: link.title, workspaceName: link.workspace_name, failed: true };
     }
   }
-  await log("viewed");
+  // Link previews (WhatsApp, Slack, email scanners) and crawlers fetch the
+  // page too. They aren't people, so they don't count as visitors.
+  if (!isAutomatedVisitor(opts.userAgent)) await log("viewed");
 
   // Every query below is bound to the link's workspace, client/project and dates.
   const { base, params } = linkScope(link);

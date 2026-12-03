@@ -4,7 +4,7 @@ import { withSystem } from "@/server/db/context";
 import { listProjects, saveClient, saveProject, updateWorkspace } from "@/server/services/workspace";
 import { createManualEntry } from "@/server/services/time";
 import { reportEntries, reportSummary } from "@/server/services/reports";
-import { createShareLink, listShareLinks, openPublicReport } from "@/server/services/share";
+import { createShareLink, isAutomatedVisitor, listShareLinks, openPublicReport } from "@/server/services/share";
 
 beforeAll(async () => {
   await setupDb();
@@ -110,5 +110,31 @@ describe("client link visitors", () => {
     const [link] = await asUser(s.owner.id, s.slug, (tx, ctx) => listShareLinks(tx, ctx));
     expect(link.views).toBe(3);
     expect(link.opens).toBe(7);
+  });
+
+  it("doesn't count link previews and crawlers as visitors, but still shows them the report", async () => {
+    const s = await setup();
+    const { token } = await asUser(s.owner.id, s.slug, (tx, ctx) =>
+      createShareLink(tx, ctx, { title: "Preview check", clientId: s.client, dateFrom: day, dateTo: day, showMembers: true, showDescriptions: true, showAmounts: false }),
+    );
+    const bots = [
+      "WhatsApp/2.24.1 A",
+      "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+      "facebookexternalhit/1.1",
+      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "TelegramBot (like TwitterBot)",
+      "curl/8.5.0",
+      "",
+    ];
+    for (const ua of bots) {
+      const r = await withSystem((tx) => openPublicReport(tx, token, { ipHash: "x", userAgent: ua }));
+      expect(r.status).toBe("ok");
+    }
+    const person = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+    await withSystem((tx) => openPublicReport(tx, token, { ipHash: "client", userAgent: person }));
+    const [link] = await asUser(s.owner.id, s.slug, (tx, ctx) => listShareLinks(tx, ctx));
+    expect(link.views).toBe(1);
+    expect(isAutomatedVisitor(person)).toBe(false);
+    expect(isAutomatedVisitor("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1")).toBe(false);
   });
 });

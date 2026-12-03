@@ -574,3 +574,20 @@ p {
     transition: none;
   }
 }
+
+/* "Update ready" banner on the main screen */
+.update-banner {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--tide) 45%, transparent);
+  background: color-mix(in oklab, var(--tide) 10%, var(--raised));
+}
+.update-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}

@@ -35,7 +35,7 @@ Postgres-backed fixed windows: sign-up 8/h per IP; login 10/15min per account an
 
 ## Client links
 
-256-bit random tokens, stored as SHA-256 with only a 4-character hint; optional scrypt password with an 8-hour, path-scoped unlock cookie; expiry; revocation; access log (hashed IP, user agent, outcome); `noindex` meta and `X-Robots-Tag`, `no-store`, `no-referrer`; queries bound to the link's workspace, client/project and dates only.
+256-bit random tokens, stored as SHA-256 with only a 4-character hint; optional scrypt password with an 8-hour, path-scoped unlock cookie; expiry; revocation; access log (hashed IP, user agent, outcome); `noindex` meta and `X-Robots-Tag`, `no-store`, `no-referrer`; queries bound to the link's workspace, client/project and dates only. `robots.txt` deliberately allows `/r/` so crawlers read the noindex instead of listing a bare URL. A visitor whose lookups of links that don't exist (pages or screenshots) reach 20 in 10 minutes gets "not found" for every link until the window ends. Link previews and crawlers are shown the report (generic title only in metadata) but don't count as visitors.
 
 ## Sensitive data
 

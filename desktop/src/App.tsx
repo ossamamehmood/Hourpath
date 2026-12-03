@@ -318,6 +318,7 @@ function Main({ view, onSettings }: { view: View; onSettings: () => void }) {
   return (
     <>
       <div className="body">
+        <UpdateBanner />
         {view.notice && <Alert tone="info" onClose={() => void ipc.dismissNotice()}>{view.notice}</Alert>}
         {trackable.length > 1 && (
           <div className="field">
@@ -578,6 +579,80 @@ function Updates({ version }: { version: string }) {
             "You have the latest version."
           )}
         </Alert>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Checks for a new version quietly, shortly after launch and every few hours,
+ * and offers it in a banner. Installing reopens HourPath; the timer keeps
+ * running on the server.
+ */
+const UPDATE_FIRST_CHECK_MS = 20_000;
+const UPDATE_EVERY_MS = 6 * 60 * 60 * 1000;
+
+function UpdateBanner() {
+  const [latest, setLatest] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const [progress, setProgress] = useState<UpdateProgress | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let stop = false;
+    const look = () =>
+      ipc
+        .checkUpdate()
+        .then((u) => !stop && setLatest(u.newer && u.automatic ? u.latest : null))
+        .catch(() => {}); // offline or the update server is down: try again later
+    const first = setTimeout(look, UPDATE_FIRST_CHECK_MS);
+    const every = setInterval(look, UPDATE_EVERY_MS);
+    const off = ipc.onUpdateProgress(setProgress);
+    return () => {
+      stop = true;
+      clearTimeout(first);
+      clearInterval(every);
+      void off.then((f) => f());
+    };
+  }, []);
+  if (!latest || dismissed === latest) return null;
+  const install = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await ipc.installUpdate(); // HourPath restarts when this succeeds
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pct = progress?.total ? Math.min(100, Math.round((progress.downloaded / progress.total) * 100)) : null;
+  return (
+    <div className="update-banner" role="status">
+      {error ? (
+        <Alert onClose={() => setError(null)}>{error}</Alert>
+      ) : busy ? (
+        <>
+          <span className="small">
+            {progress?.phase === "installing" ? "Installing. HourPath reopens in a moment…" : `Downloading HourPath ${latest}${pct === null ? "…" : ` (${pct}%)`}`}
+          </span>
+          <div className="meter" aria-hidden>
+            <span style={{ width: `${progress?.phase === "installing" ? 100 : (pct ?? 10)}%` }} />
+          </div>
+        </>
+      ) : (
+        <div className="update-row">
+          <span className="small">HourPath {latest} is ready. Your timer keeps running while it updates.</span>
+          <div style={{ display: "flex", gap: 6 }}>
+            <button className="btn secondary" style={{ height: 30 }} onClick={() => setDismissed(latest)}>
+              Later
+            </button>
+            <button className="btn primary" style={{ height: 30 }} onClick={() => void install()}>
+              Update now
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

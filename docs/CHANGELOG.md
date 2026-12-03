@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0 (December 3, 2026)
+
+Tighter share links, an update banner in the desktop app, and every security alert closed.
+
+### Added
+
+- The desktop app checks for a new version by itself (20 seconds after it opens, then every 6 hours) and shows "HourPath X is ready" with **Update now** and **Later**. Update now downloads, installs and reopens it.
+- Anyone who keeps trying share links that don't exist is locked out of all share links for 10 minutes, so nobody can scan for them. Links are 256-bit random, so they couldn't be guessed anyway.
+
+### Changed
+
+- Link previews (WhatsApp, Slack, email scanners) and crawlers no longer count as visitors on share links. They still see the report's generic title only.
+- `robots.txt` no longer blocks `/r/`. A crawler blocked by robots.txt never sees the page's noindex and can still list the bare URL if someone posts it publicly; allowed to fetch, it obeys "noindex, nofollow, noarchive".
+
+### Security
+
+- Closed all open code scanning alerts: every third-party GitHub Action is pinned to a commit, and the desktop preview mock only accepts its own screen names.
+
 ## 1.2.0 (December 3, 2026)
 
 Automatic updates for the desktop app.
