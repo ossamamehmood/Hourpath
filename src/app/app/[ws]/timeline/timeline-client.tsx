@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/ui/field";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ImageOff, Trash2 } from "lucide-react";
@@ -17,18 +18,18 @@ export type HourRow = { hour: number; label: string; cells: (SlotCell | null)[] 
 export function MemberPicker({ slug, date, value, members }: { slug: string; date: string; value: string; members: { id: string; name: string }[] }) {
   const router = useRouter();
   return (
-    <select
+    <Select
       aria-label="Person"
       value={value}
       onChange={(e) => router.push(`/app/${slug}/timeline?date=${date}&member=${e.target.value}`)}
-      className="h-10 max-w-[14rem] rounded-[10px] border border-line-strong bg-raised px-3 text-sm"
+      className="max-w-[14rem]"
     >
       {members.map((m) => (
         <option key={m.id} value={m.id}>
           {m.name}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 

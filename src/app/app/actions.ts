@@ -697,3 +697,16 @@ export async function revokeDeviceAction(_: ActionState, fd: FormData): Promise<
     return { ok: true, at: Date.now(), message: `Signed out ${row.name}.` };
   });
 }
+
+/* ------------------------------------------------------------------------- */
+/* Dashboard                                                                  */
+/* ------------------------------------------------------------------------- */
+
+/** Hide the "Get set up" checklist in this workspace, on this browser. */
+export async function hideSetupAction(slug: string): Promise<void> {
+  if (!/^[a-z0-9-]{1,64}$/.test(slug)) return;
+  const { cookies } = await import("next/headers");
+  const jar = await cookies();
+  jar.set(`hp_setup_hidden_${slug}`, "1", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
+  refresh(slug, "");
+}
