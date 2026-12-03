@@ -1,8 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, Clock3, FolderKanban, Users } from "lucide-react";
+import { Clock3, FolderKanban, Users } from "lucide-react";
 import { pageQuery } from "@/server/pages/context";
 import { dashboard } from "@/server/services/reports";
-import { listProjects, listTasks } from "@/server/services/workspace";
+import { listProjects, listTasks, setupProgress } from "@/server/services/workspace";
+import { listDevices } from "@/server/services/devices";
+import { cookies } from "next/headers";
+import { SetupChecklist } from "@/components/app/setup-checklist";
 import { getRunning, listEntries } from "@/server/services/time";
 import { toEntryDTO, toProjectOptions, toRunningDTO, toTaskOptions } from "@/server/pages/dto";
 import { can } from "@/lib/roles";
@@ -31,8 +34,15 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
       tasks: tracks ? toTaskOptions(await listTasks(tx, ctx)) : [],
       recent: tracks ? (await listEntries(tx, ctx, { from: daysFromNow(-14), to: daysFromNow(1), limit: 6 })).map(toEntryDTO) : [],
       projectCount: (await listProjects(tx, ctx)).length,
+      setup: can(ctx.role, "projects.manage") ? await setupProgress(tx, ctx) : null,
     };
   });
+  // "Get set up": for people who run the workspace, until it's done or hidden.
+  const setupHidden = (await cookies()).get(`hp_setup_hidden_${ws}`)?.value === "1";
+  const setup = data.setup;
+  const setupDone = setup ? setup.clients && setup.projects && setup.tracked && setup.team : true;
+  const showSetup = Boolean(setup) && !setupDone && !setupHidden;
+  const hasDesktop = showSetup ? (await listDevices(data.user.id)).length > 0 : false;
   const { ctx, d, user } = data;
   const tz = ctx.workspace.timezone;
   const today = todayIn(tz);
@@ -66,24 +76,20 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
 
       {data.tracks && <TimerBar slug={ws} running={toRunningDTO(runningHere)} elsewhere={elsewhere} serverNow={serverNow()} projects={data.projects} tasks={data.tasks} />}
 
-      {welcome && data.projectCount === 0 && can(ctx.role, "projects.manage") && (
-        <Panel className="grid gap-4 p-5 sm:grid-cols-3">
-          {[
-            { href: `/app/${ws}/clients?new=1`, t: "Add a client", b: "Who the work is for." },
-            { href: `/app/${ws}/projects?new=1`, t: "Create a project", b: "Set a rate or budget if you like." },
-            { href: `/app/${ws}/team`, t: "Invite your team", b: "Roles control who sees what." },
-          ].map((s, i) => (
-            <Link key={s.t} href={s.href} className="group rounded-xl border border-line p-4 transition hover:border-line-strong hover:bg-sunken">
-              <span className="font-mono text-xs text-subtle">0{i + 1}</span>
-              <p className="mt-2 font-medium">{s.t}</p>
-              <p className="text-sm text-muted">{s.b}</p>
-              <ArrowRight className="mt-3 h-4 w-4 text-subtle transition group-hover:translate-x-1 group-hover:text-fg" />
-            </Link>
-          ))}
-        </Panel>
+      {showSetup && setup && (
+        <SetupChecklist
+          slug={ws}
+          steps={[
+            { key: "client", title: "Add a client", body: "Who the work is for. Reports and client links are built around clients.", href: `/app/${ws}/clients?new=1`, action: "Add a client", done: setup.clients },
+            { key: "project", title: "Create a project", body: "Give it an hourly rate or a fixed price, and a budget if you like.", href: `/app/${ws}/projects?new=1`, action: "Create a project", done: setup.projects },
+            { key: "track", title: "Track your first hour", body: "Press Start above, or add time you've already worked.", href: `/app/${ws}/time`, action: "Open the timer", done: setup.tracked },
+            { key: "team", title: "Invite your team", body: "Roles decide who sees what. Clients can get read-only access too.", href: `/app/${ws}/team`, action: "Invite people", done: setup.team },
+            { key: "desktop", title: "Get the desktop app", body: "Timer in the tray or menu bar, plus screenshots and activity if your workspace uses them.", href: "/download", action: "Download", done: hasDesktop, optional: true },
+          ]}
+        />
       )}
 
-      <section aria-label="Totals" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Totals" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Panel className="p-5">
           <Stat label={`${scope} today`} value={duration(d.totals.today)} />
         </Panel>

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.0 (December 3, 2026)
+
+A polish pass across the app.
+
+### Added
+
+- **Get set up** on the dashboard for owners and admins: add a client, create a project, track your first hour, invite your team, and (optional) get the desktop app. Each step ticks itself off from real data, the next one carries the button, and the list goes away when it's done or when you hide it. Replaces the welcome panel that only showed on the first visit.
+
+### Changed
+
+- Report filters use the same controls as the rest of the app, in an even grid: four across on a laptop, two on a phone, with Apply and Reset together.
+- Totals on the dashboard and reports show two to a row on phones instead of one, like the timeline.
+- The report's group-by tabs scroll sideways on narrow screens instead of wrapping.
+- The timeline shows "Not recorded" in a quieter style instead of a large "No data".
+- The timeline's person picker matches the other dropdowns.
+
 ## 1.4.0 (December 3, 2026)
 
 Client links you can copy any time, all-time reports, and longer-lived links.

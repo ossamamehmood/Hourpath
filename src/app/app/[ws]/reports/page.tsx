@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/cn";
 import { EmptyState, PageHeader, Panel, Stat } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button-styles";
+import { Input, Select } from "@/components/ui/field";
 import { BillableSplit } from "@/components/app/charts";
 import { ShareLinks } from "./share-links";
 import { serverNow } from "@/server/clock";
@@ -127,49 +128,45 @@ export default async function ReportsPage({
 
       {/* Filters: a plain GET form so it works without JavaScript and every view is linkable. */}
       <form
-        className="flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-raised p-3 shadow-1"
+        className="grid grid-cols-2 items-end gap-3 rounded-2xl border border-line bg-raised p-4 shadow-1 md:grid-cols-4"
         action={`/app/${ws}/reports`}
       >
         <input type="hidden" name="group" value={parsed.group} />
-        <label className="grid gap-1 text-xs text-muted">
+        <label className="grid min-w-0 gap-1.5 text-[13px] font-medium text-fg">
           Period
-          <select
+          <Select
             name="range"
             defaultValue={parsed.preset}
-            className="h-9 rounded-lg border border-line-strong bg-raised px-2 text-sm text-fg"
           >
             {PRESETS.map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <label className="grid gap-1 text-xs text-muted">
+        <label className="grid min-w-0 gap-1.5 text-[13px] font-medium text-fg">
           From
-          <input
+          <Input
             type="date"
             name="from"
             defaultValue={f.from}
-            className="h-9 rounded-lg border border-line-strong bg-raised px-2 text-sm text-fg"
           />
         </label>
-        <label className="grid gap-1 text-xs text-muted">
+        <label className="grid min-w-0 gap-1.5 text-[13px] font-medium text-fg">
           To
-          <input
+          <Input
             type="date"
             name="to"
             defaultValue={f.to}
-            className="h-9 rounded-lg border border-line-strong bg-raised px-2 text-sm text-fg"
           />
         </label>
         {data.clients.length > 0 && ctx.role !== "client_viewer" && (
-          <label className="grid gap-1 text-xs text-muted">
+          <label className="grid min-w-0 gap-1.5 text-[13px] font-medium text-fg">
             Client
-            <select
+            <Select
               name="client"
               defaultValue={f.clientIds?.[0] ?? ""}
-              className="h-9 max-w-44 rounded-lg border border-line-strong bg-raised px-2 text-sm text-fg"
             >
               <option value="">All clients</option>
               {data.clients.map((c) => (
@@ -177,15 +174,14 @@ export default async function ReportsPage({
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
-        <label className="grid gap-1 text-xs text-muted">
+        <label className="grid min-w-0 gap-1.5 text-[13px] font-medium text-fg">
           Project
-          <select
+          <Select
             name="project"
             defaultValue={f.projectIds?.[0] ?? ""}
-            className="h-9 max-w-44 rounded-lg border border-line-strong bg-raised px-2 text-sm text-fg"
           >
             <option value="">All projects</option>
             {data.projects.map((p) => (
@@ -193,15 +189,14 @@ export default async function ReportsPage({
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {viewAll && (
-          <label className="grid gap-1 text-xs text-muted">
+          <label className="grid min-w-0 gap-1.5 text-[13px] font-medium text-fg">
             Person
-            <select
+            <Select
               name="member"
               defaultValue={f.userIds?.[0] ?? ""}
-              className="h-9 max-w-40 rounded-lg border border-line-strong bg-raised px-2 text-sm text-fg"
             >
               <option value="">Everyone</option>
               {data.members.map((m) => (
@@ -209,31 +204,29 @@ export default async function ReportsPage({
                   {m.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
-        <label className="grid gap-1 text-xs text-muted">
+        <label className="grid min-w-0 gap-1.5 text-[13px] font-medium text-fg">
           Billable
-          <select
+          <Select
             name="billable"
             defaultValue={f.billable}
-            className="h-9 rounded-lg border border-line-strong bg-raised px-2 text-sm text-fg"
           >
             <option value="all">All entries</option>
             <option value="billable">Billable</option>
             <option value="nonbillable">Non-billable</option>
-          </select>
+          </Select>
         </label>
-        <button className={buttonClass("primary", "sm", "h-9")}>Apply</button>
-        <Link
-          href={`/app/${ws}/reports`}
-          className="h-9 px-2 text-xs leading-9 text-muted hover:text-fg"
-        >
-          Reset
-        </Link>
+        <div className="flex items-center gap-2">
+          <button className={buttonClass("primary", "md", "flex-1")}>Apply</button>
+          <Link href={`/app/${ws}/reports`} className={buttonClass("ghost", "md")}>
+            Reset
+          </Link>
+        </div>
       </form>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Panel className="p-5">
           <Stat
             label="Total"
@@ -279,7 +272,7 @@ export default async function ReportsPage({
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
           <div
-            className="inline-flex flex-wrap rounded-[10px] border border-line bg-sunken p-0.5 text-sm"
+            className="inline-flex max-w-full overflow-x-auto rounded-[10px] border border-line bg-sunken p-0.5 text-sm [scrollbar-width:none]"
             role="tablist"
             aria-label="Group by"
           >
@@ -290,7 +283,7 @@ export default async function ReportsPage({
                 role="tab"
                 aria-selected={parsed.group === g}
                 className={cn(
-                  "rounded-[8px] px-3 py-1.5 transition",
+                  "shrink-0 whitespace-nowrap rounded-[8px] px-3 py-1.5 transition",
                   parsed.group === g
                     ? "bg-raised font-medium shadow-1"
                     : "text-muted hover:text-fg",

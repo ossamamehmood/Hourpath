@@ -9,6 +9,10 @@ import { addDays, dayLabel, duration, todayIn } from "@/lib/format";
 import { EmptyState, PageHeader, Panel, PanelHeader, Stat } from "@/components/ui/misc";
 import { MemberPicker, TimelineHours, type HourRow } from "./timeline-client";
 
+
+/** Missing data reads quieter than real numbers. */
+const NOT_RECORDED = <span className="text-[22px] font-medium tracking-normal text-subtle">Not recorded</span>;
+
 export const metadata = { title: "Timeline" };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -122,11 +126,11 @@ export default async function TimelinePage({ params, searchParams }: PageProps<"
           { label: "Tracked", value: duration(day.trackedSeconds), sub: `${day.slots.length} slots` },
           {
             label: "Activity",
-            value: day.activityPct === null ? "No data" : `${day.activityPct}%`,
+            value: day.activityPct === null ? NOT_RECORDED : `${day.activityPct}%`,
             sub: day.activityPct === null ? "Recorded by the desktop app" : "Average across tracked slots",
           },
           { label: "Screenshots", value: String(shots), sub: shots ? "Click one to open it" : "None this day" },
-          { label: "Top app", value: day.apps[0]?.name ?? "No data", sub: day.apps[0] ? `${day.apps[0].pct}% of app time` : "Recorded by the desktop app" },
+          { label: "Top app", value: day.apps[0]?.name ?? NOT_RECORDED, sub: day.apps[0] ? `${day.apps[0].pct}% of app time` : "Recorded by the desktop app" },
         ].map((x) => (
           <div key={x.label} className="rounded-2xl border border-line bg-raised p-5 shadow-1">
             <Stat label={x.label} value={<span className="block truncate">{x.value}</span>} sub={x.sub} />

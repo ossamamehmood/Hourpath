@@ -819,3 +819,16 @@ export async function deleteTask(tx: Tx, ctx: WsCtx, id: string) {
   const r = await tx.q(`DELETE FROM tasks WHERE id=$1 AND workspace_id=$2 RETURNING id`, [id, ctx.workspace.id]);
   if (!r.length) throw new NotFoundError("Task");
 }
+
+/** What a new workspace has done so far, for the dashboard's "Get set up" checklist. */
+export async function setupProgress(tx: Tx, ctx: WsCtx) {
+  const r = await tx.one<{ clients: boolean; projects: boolean; tracked: boolean; team: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM clients WHERE workspace_id = $1) AS clients,
+            EXISTS (SELECT 1 FROM projects WHERE workspace_id = $1) AS projects,
+            EXISTS (SELECT 1 FROM time_entries WHERE workspace_id = $1 AND deleted_at IS NULL) AS tracked,
+            (SELECT count(*) FROM memberships WHERE workspace_id = $1) > 1
+              OR EXISTS (SELECT 1 FROM invitations WHERE workspace_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()) AS team`,
+    [ctx.workspace.id],
+  );
+  return r!;
+}
