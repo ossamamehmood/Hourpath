@@ -410,3 +410,131 @@
   .portal-hero::before, .portal-hero::after, .portal-sheen::before { animation: none; }
   .portal-tile:hover { transform: none; }
 }
+
+/* ---------- App chrome (1.8): night sidebar, glass top bar, lime light ---------- */
+.app-canvas {
+  background:
+    radial-gradient(56rem 26rem at 92% -8%, rgb(195 234 59 / 0.16), transparent 62%),
+    radial-gradient(40rem 22rem at 30% -12%, rgb(43 181 164 / 0.07), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+[data-theme="dark"] .app-canvas,
+[data-theme="dark"].app-canvas {
+  background:
+    radial-gradient(56rem 26rem at 92% -8%, rgb(195 234 59 / 0.09), transparent 62%),
+    radial-gradient(40rem 22rem at 30% -12%, rgb(43 181 164 / 0.06), transparent 60%),
+    var(--bg);
+}
+.side-night {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(22rem 16rem at 10% -4%, rgb(195 234 59 / 0.2), transparent 65%),
+    radial-gradient(18rem 18rem at 120% 110%, rgb(43 181 164 / 0.16), transparent 60%),
+    linear-gradient(180deg, #121a0f 0%, #0b0c0a 60%, #0a0f0c 100%);
+  border-right: 1px solid rgb(255 255 255 / 0.06);
+}
+.side-night::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: radial-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(180deg, black, transparent 45%);
+}
+.app-topbar {
+  background: color-mix(in oklab, var(--bg) 72%, transparent);
+  backdrop-filter: saturate(1.4) blur(14px);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+}
+.app-topbar::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-strong) 18%, rgb(195 234 59 / 0.55) 60%, var(--line-strong) 85%, transparent);
+}
+
+/* Entrances: one quiet rise per element, staggered with --i. Server-safe (CSS only). */
+@keyframes hp-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.hp-rise {
+  animation: hp-rise 620ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+@keyframes hp-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes hp-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.hp-grow {
+  transform-origin: left center;
+  animation: hp-grow 1000ms var(--ease-out) 120ms both;
+}
+
+/* Panels: soft depth, a lime edge on interactive ones. */
+.hp-panel {
+  border-radius: 1.25rem;
+  border: 1px solid var(--line);
+  background: var(--bg-raised);
+  box-shadow: 0 1px 0 rgb(11 12 10 / 0.03), 0 12px 32px -22px rgb(11 12 10 / 0.25);
+}
+[data-theme="dark"] .hp-panel {
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 18px 40px -26px rgb(0 0 0 / 0.9);
+}
+.hp-lift {
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+.hp-lift:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--signal-500) 45%, var(--line));
+  box-shadow: 0 18px 40px -22px rgb(110 138 16 / 0.45);
+}
+
+/* Lime buttons get a light sweep on hover. */
+.btn-shine { overflow: hidden; }
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 700ms var(--ease-out);
+  pointer-events: none;
+}
+.btn-shine:hover::after { transform: translateX(120%); }
+
+/* Page header eyebrow dot. */
+.hp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--signal-500);
+  box-shadow: 0 0 0 3px rgb(195 234 59 / 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hp-rise, .hp-grow { animation: none; }
+  .hp-lift:hover { transform: none; }
+  .btn-shine::after { display: none; }
+}
+.hp-panel.portal-tile {
+  border-radius: 1.1rem;
+  border-color: color-mix(in oklab, var(--tint) 30%, var(--line));
+  background: linear-gradient(160deg, color-mix(in oklab, var(--tint) 16%, var(--bg-raised)) 0%, var(--bg-raised) 70%);
+}
+@keyframes hp-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(195 234 59 / 0), 0 18px 40px -24px rgb(110 138 16 / 0.45); }
+  50% { box-shadow: 0 0 0 4px rgb(195 234 59 / 0.18), 0 18px 40px -20px rgb(110 138 16 / 0.6); }
+}
+.timer-live { animation: hp-breathe 3.2s var(--ease-in-out) infinite; }
+@media (prefers-reduced-motion: reduce) { .timer-live { animation: none; } }

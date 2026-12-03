@@ -80,7 +80,7 @@ export function EntriesList({
                   const mine = e.userId === currentUserId;
                   const editable = (mine || canEditOthers) && Boolean(e.endedAt) && !(e.locked && !canEditOthers);
                   return (
-                    <li key={e.id} className="group flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-5 py-3 last:border-b-0 hover:bg-[color-mix(in_oklab,var(--bg-raised)_96%,var(--fg))]">
+                    <li key={e.id} className="group flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-5 py-3 last:border-b-0 hover:bg-[color-mix(in_oklab,var(--signal-500)_8%,var(--bg-raised))]">
                       <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
                         <ProjectDot color={e.projectColor} />
                         <div className="min-w-0">

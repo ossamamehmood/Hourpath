@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.0 (December 3, 2026)
+
+### Changed
+
+- A new look across the whole app, with more lime. The sidebar is now a night panel in both themes, with a lime pill that slides to the page you open. The top bar is frosted glass with a lime hairline, and the page has a soft lime and teal light behind it.
+- The dashboard opens with a green hero: your greeting, the week's hours counting up, how much is billable, and who is tracking right now.
+- Stats on the dashboard, reports, timeline, projects and clients are coloured tiles with icons, and the numbers count up.
+- Pages ease in when you open them. Headings, lists and tiles rise in one after another, progress bars grow into place, and project cards lift on hover.
+- Lime buttons have a soft gradient and a light sweep on hover. The timer glows gently while it runs. Notifications show an unread count.
+- Panels, badges, empty states and tables have new depth, colour and hover states.
+- Anyone who has "reduce motion" turned on gets the same design without the movement.
+- README screenshots refreshed.
+
 ## 1.7.0 (December 3, 2026)
 
 ### Added

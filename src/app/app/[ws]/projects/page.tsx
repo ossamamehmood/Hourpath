@@ -63,7 +63,7 @@ export default async function ProjectsPage({ params, searchParams }: PageProps<"
                 const budget = p.budget_minutes ? p.budget_minutes * 60 : null;
                 const used = budget ? p.tracked_seconds / budget : p.budget_cents ? p.billable_amount_cents / p.budget_cents : null;
                 return (
-                  <tr key={p.id} className="group transition-colors hover:bg-[color-mix(in_oklab,var(--bg-raised)_95%,var(--fg))]">
+                  <tr key={p.id} className="group transition-colors hover:bg-[color-mix(in_oklab,var(--signal-500)_8%,var(--bg-raised))]">
                     <Td>
                       <Link href={`/app/${ws}/projects/${p.id}`} className="flex items-center gap-2.5 font-medium">
                         <ProjectDot color={p.color} />

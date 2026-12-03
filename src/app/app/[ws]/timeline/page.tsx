@@ -9,7 +9,7 @@ import { listSlotComments } from "@/server/services/slot-comments";
 import type { ThreadComment } from "@/components/app/slot-thread";
 import { can } from "@/lib/roles";
 import { addDays, dayLabel, duration, todayIn } from "@/lib/format";
-import { EmptyState, PageHeader, Panel, PanelHeader, Stat } from "@/components/ui/misc";
+import { EmptyState, PageHeader, Panel, PanelHeader, StatTile } from "@/components/ui/misc";
 import { MemberPicker, TimelineHours, type HourRow } from "./timeline-client";
 
 
@@ -172,10 +172,8 @@ export default async function TimelinePage({ params, searchParams }: PageProps<"
             ? { label: "Screenshots", value: String(shots), sub: shots ? "Click one to open it" : "None this day" }
             : { label: "Comments", value: String(commentCount), sub: "On this day's slots" },
           { label: "Top app", value: !details ? NOT_SHARED : (day.apps[0]?.name ?? NOT_RECORDED), sub: day.apps[0] ? `${day.apps[0].pct}% of app time` : "Recorded by the desktop app" },
-        ].map((x) => (
-          <div key={x.label} className="rounded-2xl border border-line bg-raised p-5 shadow-1">
-            <Stat label={x.label} value={<span className="block truncate">{x.value}</span>} sub={x.sub} />
-          </div>
+        ].map((x, i) => (
+          <StatTile key={x.label} index={i} tint={(["lime", "teal", "amber", "sky"] as const)[i]} label={x.label} value={x.value} sub={x.sub} />
         ))}
       </div>
 

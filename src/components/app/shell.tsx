@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useTransition } from "react";
+import { motion } from "motion/react";
 import {
   BarChart3,
   Bell,
@@ -77,7 +78,8 @@ export function AppShell(props: Props) {
   const sidebar = (
     <nav aria-label="Main" className="flex h-full flex-col gap-1 px-3 pb-4">
       <WorkspaceSwitcher current={slug} name={props.workspaceName} role={role} workspaces={props.workspaces} />
-      <div className="mt-3 grid gap-0.5">
+      <div className="mt-4 grid gap-0.5">
+        <p className="px-3 pb-1.5 text-[11px] font-medium text-white/35">Workspace</p>
         {nav.map(({ href, label, icon: Icon, exact }) => {
           const active = isActive(href, exact);
           return (
@@ -86,30 +88,46 @@ export function AppShell(props: Props) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "group relative flex h-9 items-center gap-3 rounded-[10px] px-3 text-[13.5px] font-medium transition-colors",
-                active ? "bg-raised text-fg shadow-1" : "text-muted hover:bg-[color-mix(in_oklab,var(--bg-raised)_60%,transparent)] hover:text-fg",
+                "group relative flex h-10 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition-colors duration-200",
+                active ? "text-ink-950" : "text-white/65 hover:text-white",
               )}
             >
-              {active && <span className="absolute -left-3 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-signal" aria-hidden />}
-              <Icon className={cn("h-[17px] w-[17px]", active ? "text-fg" : "text-subtle group-hover:text-fg")} strokeWidth={1.75} />
-              {label}
+              {active && (
+                <motion.span
+                  layoutId="nav-pill"
+                  className="absolute inset-0 rounded-xl bg-[linear-gradient(135deg,var(--signal-300),var(--signal-500))] shadow-[0_8px_24px_-10px_rgb(195_234_59/0.8),inset_0_1px_0_rgb(255_255_255/0.5)]"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  aria-hidden
+                />
+              )}
+              {!active && <span className="absolute inset-0 rounded-xl bg-white/0 transition-colors duration-200 group-hover:bg-white/[0.06]" aria-hidden />}
+              <Icon
+                className={cn("relative h-[17px] w-[17px] transition-transform duration-300 group-hover:scale-110", active ? "text-ink-950" : "text-white/45 group-hover:text-[var(--signal-400)]")}
+                strokeWidth={active ? 2.1 : 1.75}
+              />
+              <span className="relative">{label}</span>
             </Link>
           );
         })}
       </div>
       <div className="mt-auto grid gap-3 pt-6">
         <ThemeToggle className="w-fit" />
-        <p className="px-1 text-[11px] leading-relaxed text-subtle">HourPath early access · <Link href="/privacy" className="hover:text-fg">Privacy</Link></p>
+        <p className="px-1 text-[11px] leading-relaxed text-white/35">
+          HourPath early access ·{" "}
+          <Link href="/privacy" className="hover:text-white">
+            Privacy
+          </Link>
+        </p>
       </div>
     </nav>
   );
 
   return (
-    <div className="min-h-dvh bg-bg lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
-      {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-[color-mix(in_oklab,var(--bg)_94%,var(--fg))] pt-4 lg:flex">
-        <Link href={base} className="mb-3 ml-6 w-fit" aria-label="Dashboard">
-          <Logo className="text-[14px]" />
+    <div className="app-canvas min-h-dvh bg-bg lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
+      {/* Desktop sidebar: always night, in both themes. */}
+      <aside data-theme="dark" className="side-night sticky top-0 hidden h-dvh flex-col pt-5 text-white lg:flex">
+        <Link href={base} className="group mb-4 ml-6 w-fit" aria-label="Dashboard">
+          <Logo className="text-[14px] text-white transition-opacity group-hover:opacity-90" />
         </Link>
         {sidebar}
       </aside>
@@ -117,11 +135,11 @@ export function AppShell(props: Props) {
       {/* Mobile drawer */}
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
-          <button className="absolute inset-0 bg-[rgb(11_12_10/0.4)]" onClick={() => setOpen(false)} aria-label="Close navigation" />
-          <aside className="absolute inset-y-0 left-0 flex w-[280px] flex-col bg-bg pt-4 shadow-3 animate-[hp-drawer_220ms_var(--ease-out)]">
+          <button className="absolute inset-0 bg-[rgb(11_12_10/0.45)] backdrop-blur-[2px]" onClick={() => setOpen(false)} aria-label="Close navigation" />
+          <aside data-theme="dark" className="side-night absolute inset-y-0 left-0 flex w-[284px] flex-col pt-4 text-white shadow-3 animate-[hp-drawer_260ms_var(--ease-out)]">
             <div className="mb-3 flex items-center justify-between pl-6 pr-3">
-              <Logo className="text-[14px]" />
-              <button onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-sunken" aria-label="Close">
+              <Logo className="text-[14px] text-white" />
+              <button onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-md text-white/70 hover:bg-white/10 hover:text-white" aria-label="Close">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -132,7 +150,7 @@ export function AppShell(props: Props) {
       )}
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-[color-mix(in_oklab,var(--bg)_86%,transparent)] px-3 backdrop-blur-md sm:px-5">
+        <header className="app-topbar sticky top-0 z-30 flex h-14 items-center gap-2 px-3 sm:px-5">
           <button onClick={() => setOpen(true)} className="grid h-9 w-9 place-items-center rounded-md hover:bg-sunken lg:hidden" aria-label="Open navigation">
             <MenuIcon className="h-5 w-5" />
           </button>
@@ -154,7 +172,7 @@ export function AppShell(props: Props) {
             </Link>
           </div>
         )}
-        <main id="main" className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+        <main id="main" className="mx-auto w-full max-w-[1260px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
           {children}
         </main>
       </div>
@@ -169,15 +187,18 @@ function WorkspaceSwitcher({ current, name, role, workspaces }: { current: strin
       label="Workspaces"
       className="w-[224px]"
       trigger={(p) => (
-        <button {...p} className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-raised px-2.5 py-2 text-left shadow-1 transition hover:border-line-strong">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ink-950 font-display text-sm font-semibold text-[#f2f2ec]">
+        <button
+          {...p}
+          className="flex w-full items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-2.5 py-2.5 text-left text-white transition hover:border-white/20 hover:bg-white/[0.08]"
+        >
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[linear-gradient(135deg,var(--signal-300),var(--tide-400))] font-display text-[15px] font-semibold text-ink-950 shadow-[0_6px_18px_-8px_rgb(195_234_59/0.9)]">
             {name.slice(0, 1).toUpperCase()}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13.5px] font-semibold">{name}</span>
-            <span className="block truncate text-[11.5px] text-subtle">{ROLE_LABEL[role]}</span>
+            <span className="block truncate text-[11.5px] text-white/50">{ROLE_LABEL[role]}</span>
           </span>
-          <ChevronsUpDown className="h-4 w-4 shrink-0 text-subtle" />
+          <ChevronsUpDown className="h-4 w-4 shrink-0 text-white/40" />
         </button>
       )}
     >
@@ -225,7 +246,11 @@ function Notifications({ slug, items }: { slug: string; items: Props["notificati
           aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
         >
           <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
-          {unread > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--coral-500)] ring-2 ring-[var(--bg)]" />}
+          {unread > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--signal-500)] px-1 text-[10.5px] font-semibold text-ink-950 ring-2 ring-[var(--bg)] animate-[hp-pop_420ms_var(--ease-spring)]">
+              {unread > 9 ? "9+" : unread}
+            </span>
+          )}
         </button>
       )}
     >

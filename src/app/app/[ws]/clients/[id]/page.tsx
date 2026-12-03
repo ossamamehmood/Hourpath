@@ -7,7 +7,7 @@ import { recentDecisions } from "@/server/services/client-portal";
 import { NotFoundError } from "@/server/errors";
 import { can } from "@/lib/roles";
 import { dayLabel, duration, money, percent, relative } from "@/lib/format";
-import { Badge, EmptyState, Panel, PanelHeader, ProjectDot, Progress, Stat } from "@/components/ui/misc";
+import { Badge, EmptyState, Panel, PanelHeader, ProjectDot, Progress, Stat, tile } from "@/components/ui/misc";
 import { ButtonLink } from "@/components/ui/button";
 import { ArchiveButton } from "@/components/app/archive-button";
 import { archiveClientAction } from "@/app/app/actions";
@@ -61,9 +61,9 @@ export default async function ClientPage({ params }: PageProps<"/app/[ws]/client
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Panel className="p-5"><Stat label="Tracked" value={duration(stats.tracked_seconds)} /></Panel>
-        <Panel className="p-5"><Stat label="Billable" value={`${percent(stats.billable_seconds, stats.tracked_seconds)}%`} sub={duration(stats.billable_seconds)} /></Panel>
-        <Panel className="p-5">
+        <Panel className="portal-tile hp-rise p-5" style={tile("lime", 0)}><Stat label="Tracked" value={duration(stats.tracked_seconds)} /></Panel>
+        <Panel className="portal-tile hp-rise p-5" style={tile("teal", 1)}><Stat label="Billable" value={`${percent(stats.billable_seconds, stats.tracked_seconds)}%`} sub={duration(stats.billable_seconds)} /></Panel>
+        <Panel className="portal-tile hp-rise p-5" style={tile("amber", 2)}>
           {showRates ? <Stat label="Billable value" value={money(value, ctx.workspace.currency)} /> : <Stat label="Projects" value={stats.project_count} />}
         </Panel>
       </div>
@@ -103,7 +103,7 @@ export default async function ClientPage({ params }: PageProps<"/app/[ws]/client
               const used = budget ? p.tracked_seconds / budget : null;
               return (
                 <li key={p.id}>
-                  <Link href={`/app/${ws}/projects/${p.id}`} className="flex flex-wrap items-center gap-4 px-5 py-3.5 hover:bg-[color-mix(in_oklab,var(--bg-raised)_95%,var(--fg))]">
+                  <Link href={`/app/${ws}/projects/${p.id}`} className="flex flex-wrap items-center gap-4 px-5 py-3.5 hover:bg-[color-mix(in_oklab,var(--signal-500)_8%,var(--bg-raised))]">
                     <span className="flex min-w-0 flex-1 items-center gap-2.5 font-medium">
                       <ProjectDot color={p.color} />
                       <span className="truncate">{p.name}</span>
