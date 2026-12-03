@@ -110,8 +110,8 @@ export function ShareLinks({
                     {l.hasPassword && <KeyRound className="h-3.5 w-3.5 text-subtle" aria-label="Password protected" />}
                   </p>
                   <p className="truncate text-xs text-muted">
-                    {l.scope} · {l.period} · …{l.tokenHint} · by {l.createdBy}
-                    {l.extras.length > 0 && ` · shows ${l.extras.join(", ")}`}
+                    {l.scope}, {l.period}. Ends in …{l.tokenHint}, made by {l.createdBy}
+                    {l.extras.length > 0 && `. Shows ${l.extras.join(", ")}`}
                   </p>
                 </div>
                 <span className="flex items-center gap-1.5 text-xs text-muted" title={`${l.views} unique ${l.views === 1 ? "visitor" : "visitors"}, opened ${l.opens} ${l.opens === 1 ? "time" : "times"}`}>

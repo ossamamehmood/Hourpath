@@ -204,7 +204,7 @@ function WorkspaceSwitcher({ current, name, role, workspaces }: { current: strin
     >
       {(close) => (
         <>
-          <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wider text-subtle">Workspaces</p>
+          <p className="px-2.5 pb-1 pt-1.5 text-[12.5px] font-medium  text-subtle">Workspaces</p>
           {workspaces.map((w) => (
             <Link
               key={w.slug}
@@ -256,7 +256,7 @@ function Notifications({ slug, items }: { slug: string; items: Props["notificati
     >
       {() => (
         <div className="max-h-96 overflow-y-auto">
-          <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wider text-subtle">Notifications</p>
+          <p className="px-3 pb-1 pt-2 text-[12.5px] font-medium  text-subtle">Notifications</p>
           {items.length === 0 ? (
             <p className="px-3 pb-4 pt-2 text-sm text-muted">Nothing new. Approvals, invites and assignments show up here.</p>
           ) : (

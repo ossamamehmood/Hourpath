@@ -215,7 +215,7 @@ export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>)
 }
 
 export function Th({ className, ...props }: HTMLAttributes<HTMLTableCellElement>) {
-  return <th className={cn("border-b border-line text-left text-[11.5px] font-medium uppercase tracking-[0.06em] text-subtle", className)} {...props} />;
+  return <th className={cn("border-b border-line text-left text-[12.5px] font-medium text-muted", className)} {...props} />;
 }
 
 export function Td({ className, ...props }: HTMLAttributes<HTMLTableCellElement>) {

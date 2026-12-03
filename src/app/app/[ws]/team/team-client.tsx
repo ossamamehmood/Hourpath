@@ -176,7 +176,7 @@ export function MembersTable({
             </span>
             <div className="min-w-0 flex-1 basis-48">
               <p className="truncate text-sm font-medium">{i.email}</p>
-              <p className="text-xs text-muted">Invited as {ROLE_LABEL[i.role].toLowerCase()}{i.clientName ? ` for ${i.clientName}` : ""} · expires {new Date(i.expiresAt).toLocaleDateString()}</p>
+              <p className="text-xs text-muted">Invited as {ROLE_LABEL[i.role].toLowerCase()}{i.clientName ? ` for ${i.clientName}` : ""}, expires {new Date(i.expiresAt).toLocaleDateString()}</p>
             </div>
             <Badge tone="warning">Pending</Badge>
             {canManage && (

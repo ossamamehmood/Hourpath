@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarCheck2, Clock3, FolderKanban, GalleryHorizontalEnd, MessageSquareText, Receipt, Sparkles, Users } from "lucide-react";
+import { ArrowUpRight, CalendarCheck2, Clock3, FolderKanban, GalleryHorizontalEnd, MessageSquareText, Receipt, Users } from "lucide-react";
 import type { portalOverview } from "@/server/services/client-portal";
 import { PROJECT_COLOR_VAR, dayLabel, duration, money, relative } from "@/lib/format";
 import { Avatar, EmptyState, Panel, PanelHeader, ProjectDot } from "@/components/ui/misc";
@@ -38,7 +38,7 @@ export function ClientPortal({ ws, workspaceName, currency, firstName, data }: {
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-end">
           <div>
             <p className="flex items-center gap-2 text-[13px] text-[#d7f59a]">
-              <Sparkles className="h-4 w-4" aria-hidden />
+              <span className="hp-dot" aria-hidden />
               Hi {firstName}, here&apos;s your work with {workspaceName}
             </p>
             <h1 className="mt-3 font-display text-[clamp(2rem,4.6vw,3.25rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-white">{data.client.name}</h1>
@@ -167,7 +167,7 @@ export function ClientPortal({ ws, workspaceName, currency, firstName, data }: {
                     </p>
                     <p className="mt-0.5 text-xs text-muted">
                       {duration(p.week_seconds)} this week
-                      {amounts && (p.billing_type === "fixed" ? ` · ${money(p.amount_cents, currency)} fixed price` : ` · ${money(p.amount_cents, currency)} billed`)}
+                      {amounts && (p.billing_type === "fixed" ? `, ${money(p.amount_cents, currency)} fixed price` : `, ${money(p.amount_cents, currency)} billed`)}
                     </p>
                     {used != null && (
                       <div className="mt-4 grid gap-1.5">

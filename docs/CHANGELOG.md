@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.9.0 (December 3, 2026)
+
+### Changed
+
+- One brand look for every stat tile. Icons sit on an ink chip with a lime glyph, the way the logo's lime node sits on its route. The rainbow tile colours are gone, and every tile has the same soft lime light in its corner.
+- Labels are written in plain sentence case. The tracked-out capitals on section labels and table headings are gone, and lists read as sentences ("Website rebuild, Harbor & Pine") instead of strings joined by dots.
+- The dashboard and client portal heroes use the brand's lime dot in place of a generic sparkle icon.
+
+### Added
+
+- Light and dark mode switch on the homepage and every website page, in the top bar.
+- Desktop app 1.4.0: the same lime look as the website. A lime light behind the window, a pulsing Connected dot, a running timer that glows and shows a lime clock, a lime 10-minute block, lime gradient buttons with a light sweep, lime focus rings and lime scrollbars. Installed apps update themselves from Settings, Check for updates.
+
 ## 1.8.1 (December 3, 2026)
 
 ### Changed

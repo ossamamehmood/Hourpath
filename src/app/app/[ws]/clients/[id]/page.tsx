@@ -45,7 +45,7 @@ export default async function ClientPage({ params }: PageProps<"/app/[ws]/client
             <p className="eyebrow">Client</p>
             <h1 className="mt-2 font-display text-[32px] font-semibold leading-tight">{client.name}</h1>
             <p className="mt-1 text-sm text-muted">
-              {[client.contact_name, client.contact_email].filter(Boolean).join(" · ") || "No contact details"}
+              {[client.contact_name, client.contact_email].filter(Boolean).join(", ") || "No contact details"}
               {client.archived_at && <Badge tone="warning" className="ml-2">Archived</Badge>}
             </p>
           </div>

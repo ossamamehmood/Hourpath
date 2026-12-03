@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck2, Clock3, FolderKanban, Hourglass, Sparkles, Users } from "lucide-react";
+import { CalendarCheck2, Clock3, FolderKanban, Hourglass, Users } from "lucide-react";
 import { pageQuery } from "@/server/pages/context";
 import { dashboard } from "@/server/services/reports";
 import { listProjects, listTasks, setupProgress } from "@/server/services/workspace";
@@ -79,7 +79,7 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
         <div className="grid gap-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-end">
           <div>
             <p className="flex items-center gap-2 text-[13px] text-[#d7f59a]">
-              <Sparkles className="h-4 w-4" aria-hidden />
+              <span className="hp-dot" aria-hidden />
               {dayLabel(today, { weekday: "long", month: "long", day: "numeric" })}
             </p>
             <h1 className="mt-3 font-display text-[clamp(2rem,4.4vw,3.1rem)] font-semibold leading-[1.02] tracking-[-0.04em] text-white">
@@ -203,8 +203,8 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
                           {live ? (
                             <>
                               <span className={live.paused ? "text-warning" : "text-accent-text"}>{live.paused ? "Paused" : "Tracking"}</span>
-                              {live.project_name ? ` · ${live.project_name}` : ""}
-                              {live.description ? ` · ${live.description}` : ""}
+                              {live.project_name ? ` on ${live.project_name}` : ""}
+                              {live.description ? `: ${live.description}` : ""}
                             </>
                           ) : m.last_entry_at ? (
                             `Last tracked ${relative(m.last_entry_at)}`
@@ -227,7 +227,7 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
                   <ProjectDot color={e.projectColor} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm">{e.description || <span className="text-subtle">No description</span>}</p>
-                    <p className="truncate text-xs text-muted">{e.projectName ?? "No project"} · {relative(e.startedAt)}</p>
+                    <p className="truncate text-xs text-muted">{e.projectName ?? "No project"}, {relative(e.startedAt)}</p>
                   </div>
                   <span className="tabular text-sm text-muted">{e.endedAt ? duration(e.seconds) : <Badge tone="accent">Running</Badge>}</span>
                 </li>

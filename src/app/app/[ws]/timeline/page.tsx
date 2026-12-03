@@ -188,7 +188,7 @@ export default async function TimelinePage({ params, searchParams }: PageProps<"
                   <span className="block h-full rounded-full bg-[var(--chart-1)]" style={{ width: `${Math.max(2, a.pct)}%` }} />
                 </span>
                 <span className="whitespace-nowrap text-right font-mono text-xs tabular text-muted">
-                  {a.pct}% · {duration(a.seconds)}
+                  {a.pct}%, {duration(a.seconds)}
                 </span>
               </li>
             ))}

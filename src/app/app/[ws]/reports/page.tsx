@@ -107,7 +107,7 @@ export default async function ReportsPage({
       <PageHeader
         eyebrow="Reports"
         title="Where the time went"
-        description={`${dayLabel(f.from, { month: "short", day: "numeric", year: "numeric" })} to ${dayLabel(f.to, { month: "short", day: "numeric", year: "numeric" })}${viewAll ? "" : ctx.role === "client_viewer" ? "" : " · your time only"}`}
+        description={`${dayLabel(f.from, { month: "short", day: "numeric", year: "numeric" })} to ${dayLabel(f.to, { month: "short", day: "numeric", year: "numeric" })}${viewAll ? "" : ctx.role === "client_viewer" ? "" : ", your time only"}`}
         actions={
           <>
             <a
@@ -310,7 +310,7 @@ export default async function ReportsPage({
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[520px] text-sm">
               <thead>
-                <tr className="border-y border-line text-left text-[11.5px] uppercase tracking-[0.06em] text-subtle">
+                <tr className="border-y border-line text-left text-[12.5px]  text-subtle">
                   <th className="px-5 py-2.5 font-medium">
                     {GROUPS.find(([g]) => g === parsed.group)?.[1]}
                   </th>

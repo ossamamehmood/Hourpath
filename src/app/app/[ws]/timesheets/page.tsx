@@ -176,7 +176,7 @@ export default async function TimesheetsPage({ params, searchParams }: PageProps
         <h2 className="text-[15px] font-semibold">{title}</h2>
         <Link href={qs({ date: today })} className="text-xs text-muted hover:text-fg">Today</Link>
         <p className="ml-auto text-sm text-muted">
-          <span className="tabular font-semibold text-fg">{duration(total)}</span> total · <span className="tabular">{duration(billable)}</span> billable
+          <span className="tabular font-semibold text-fg">{duration(total)}</span> total, <span className="tabular">{duration(billable)}</span> billable
         </p>
       </div>
 
@@ -236,19 +236,19 @@ export default async function TimesheetsPage({ params, searchParams }: PageProps
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-line">
-                <th className="px-5 py-2.5 text-left text-[11.5px] font-medium uppercase tracking-[0.06em] text-subtle">{team ? "Person" : "Project"}</th>
+                <th className="px-5 py-2.5 text-left text-[12.5px] font-medium  text-subtle">{team ? "Person" : "Project"}</th>
                 {days.map((d) => (
                   <th key={d} className={cn("px-2 py-2.5 text-center text-[11.5px] font-medium", d === today ? "text-fg" : "text-subtle")}>
                     {view === "day" ? "Hours" : (
                       <>
-                        <span className="block uppercase tracking-[0.06em]">{dayLabel(d, { weekday: "short" })}</span>
+                        <span className="block">{dayLabel(d, { weekday: "short" })}</span>
                         <span className="font-mono">{Number(d.slice(8))}</span>
                       </>
                     )}
                   </th>
                 ))}
-                <th className="px-5 py-2.5 text-right text-[11.5px] font-medium uppercase tracking-[0.06em] text-subtle">Total</th>
-                {team && view === "week" && <th className="px-5 py-2.5 text-right text-[11.5px] font-medium uppercase tracking-[0.06em] text-subtle">Status</th>}
+                <th className="px-5 py-2.5 text-right text-[12.5px] font-medium  text-subtle">Total</th>
+                {team && view === "week" && <th className="px-5 py-2.5 text-right text-[12.5px] font-medium  text-subtle">Status</th>}
               </tr>
             </thead>
             <tbody>
@@ -285,7 +285,7 @@ export default async function TimesheetsPage({ params, searchParams }: PageProps
                 );
               })}
               <tr className="bg-[color-mix(in_oklab,var(--bg-raised)_94%,var(--fg))]">
-                <td className="px-5 py-3 text-xs font-medium uppercase tracking-[0.06em] text-subtle">Day total</td>
+                <td className="px-5 py-3 text-xs font-medium text-subtle">Day total</td>
                 {days.map((d) => (
                   <td key={d} className="px-2 py-3 text-center tabular font-medium">{hours(dayTotals.get(d) ?? 0)}</td>
                 ))}

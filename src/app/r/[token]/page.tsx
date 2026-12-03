@@ -102,12 +102,12 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
   return (
     <Shell>
       <section className="border-b border-line pb-8 pt-6">
-        <p className="eyebrow">{r.workspaceName} · {r.clientName ?? r.projectName}</p>
+        <p className="eyebrow">{r.workspaceName} for {r.clientName ?? r.projectName}</p>
         <h1 className="mt-3 font-display text-[40px] font-semibold leading-[1.05] md:text-[52px]">{r.title}</h1>
         <p className="mt-3 text-sm text-muted">
           {r.allTime ? "All time, " : ""}
           {dayLabel(r.dateFrom, { month: "long", day: "numeric", year: "numeric" })} to {r.allTime ? "today" : dayLabel(r.dateTo, { month: "long", day: "numeric", year: "numeric" })}
-          {r.projectName && r.clientName ? ` · ${r.projectName}` : ""}
+          {r.projectName && r.clientName ? `, ${r.projectName}` : ""}
         </p>
         {r.projectDescription && <p className="mt-3 max-w-2xl text-sm">{r.projectDescription}</p>}
         <div className="mt-5 print:hidden"><PrintButton /></div>
@@ -219,7 +219,7 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
                       <span className="h-2 overflow-hidden rounded-full bg-sunken" aria-hidden>
                         <span className="block h-full rounded-full" style={{ width: `${Math.max(2, a.pct)}%`, background: "var(--chart-1)" }} />
                       </span>
-                      <span className="whitespace-nowrap text-right text-xs tabular text-muted">{a.pct}% · {duration(a.seconds)}</span>
+                      <span className="whitespace-nowrap text-right text-xs tabular text-muted">{a.pct}%, {duration(a.seconds)}</span>
                     </li>
                   ))}
                 </ul>
@@ -328,7 +328,7 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
                     <span className="h-2 overflow-hidden rounded-full bg-sunken" aria-hidden>
                       <span className="block h-full rounded-full" style={{ width: `${Math.max(2, a.pct)}%`, background: "var(--chart-1)" }} />
                     </span>
-                    <span className="whitespace-nowrap text-right text-xs tabular text-muted">{a.pct}% · {duration(a.seconds)}</span>
+                    <span className="whitespace-nowrap text-right text-xs tabular text-muted">{a.pct}%, {duration(a.seconds)}</span>
                   </li>
                 ))}
               </ul>
