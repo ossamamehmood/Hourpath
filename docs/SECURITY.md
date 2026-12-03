@@ -24,6 +24,8 @@ Client viewers (1.7) are scoped to one client in every query: the portal, the cl
 
 Invoices (2.0) are created and changed only by roles with `invoices.manage` (owner, admin, manager). Client viewers read their own client's issued invoices, and only while the workspace shares amounts; drafts are never shown to them. The workspace JSON export is limited to `workspace.manage` and leaves out password hashes, link tokens, sealed tokens and screenshot images. Email copies of notifications are sent after the request commits, from a system context, once per notification; nothing is emailed until `RESEND_API_KEY` is set.
 
+The service worker (`public/sw.js`, 2.1) never caches pages or API responses: pages always come from the network and fall back to a static offline page. Only versioned static files (`/_next/static`, fonts, brand icons) and the offline page are cached, so no workspace data is ever stored on a device. It is not registered on localhost.
+
 ## Input, CSRF, XSS
 
 - All inputs validated with Zod on the server.

@@ -30,6 +30,7 @@ import { Logo, LogoSymbol } from "@/components/brand/logo";
 import { Avatar, Badge } from "@/components/ui/misc";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { ThemeSwitch, ThemeToggle } from "@/components/theme";
+import { InstallCard, InstallMenuButton, OfflineNotice } from "@/components/pwa/pwa";
 import { cn } from "@/lib/cn";
 import { can, ROLE_LABEL, type Role } from "@/lib/roles";
 import { relative } from "@/lib/format";
@@ -257,7 +258,9 @@ export function AppShell(props: Props) {
             </Link>
           </div>
         )}
-        <main id="main" className="mx-auto w-full max-w-[1260px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+        <OfflineNotice />
+        <InstallCard />
+        <main id="main" className="mx-auto w-full max-w-[1260px] flex-1 px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-10 lg:py-9">
           {children}
         </main>
       </div>
@@ -399,6 +402,7 @@ function UserMenu({ user, role }: { user: Props["user"]; role: Role }) {
             <Badge tone="outline" className="mt-2">{ROLE_LABEL[role]}</Badge>
           </div>
           <div className="my-1 border-t border-line" />
+          <InstallMenuButton className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-sunken [&_svg]:text-[var(--signal-600)]" />
           <Link href="/app/account" role="menuitem" className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-sunken">
             <User className="h-4 w-4 text-subtle" /> Account settings
           </Link>

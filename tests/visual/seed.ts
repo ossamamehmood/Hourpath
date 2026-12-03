@@ -131,8 +131,8 @@ export async function seed(slug: string): Promise<string> {
           const len = 50 + Math.floor(rand() * 130);
           const start = new Date(day.getTime() + cursor * 60000);
           const end = new Date(start.getTime() + len * 60000);
-          // Leave today's latest slot open for the owner's running timer.
-          if (back === 0 && end.getTime() > Date.now() - 20 * 60000) break;
+          // Leave room for the owner's running timer, which started 47 minutes ago.
+          if (back === 0 && end.getTime() > Date.now() - 50 * 60000) break;
           await sql`
             INSERT INTO time_entries (workspace_id, user_id, project_id, task_id, description, billable, rate_cents,
                                       started_at, ended_at, source, client_request_id, created_by)
