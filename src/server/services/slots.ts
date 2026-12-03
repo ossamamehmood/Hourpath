@@ -63,9 +63,14 @@ function canDeleteSlots(ctx: WsCtx, userId: string) {
 
 /** The 10-minute slots for one person between from and to (usually a day). */
 export async function listSlots(tx: Tx, ctx: WsCtx, opts: { userId: string; from: Date; to: Date }): Promise<DayView> {
-  if (opts.userId !== ctx.userId) assertCan(ctx, "time.view_all");
+  // Client viewers see anyone's slots, but only the time on their client's projects.
+  const client = ctx.role === "client_viewer" ? ctx.clientId : null;
+  if (ctx.role === "client_viewer" && !client) throw new ForbiddenError();
+  if (opts.userId !== ctx.userId && !client) assertCan(ctx, "time.view_all");
   if (opts.to.getTime() - opts.from.getTime() > 8 * 86_400_000) throw new UserError("Pick a shorter range.");
   const ws = ctx.workspace.id;
+  // What a client sees beyond hours is up to the workspace.
+  const details = !client || ctx.workspace.client_portal_details;
 
   // Seconds each entry contributes to each slot it overlaps.
   const pieces = await tx.q<{
@@ -83,6 +88,7 @@ export async function listSlots(tx: Tx, ctx: WsCtx, opts: { userId: string; from
          FROM time_entries e LEFT JOIN projects p ON p.id = e.project_id
         WHERE e.workspace_id = $1 AND e.user_id = $2 AND e.deleted_at IS NULL
           AND e.started_at < $4 AND coalesce(e.ended_at, now()) > $3
+          AND ($5::uuid IS NULL OR p.client_id = $5)
      )
      SELECT g.slot_start,
             extract(epoch FROM least(e.t, g.slot_start + interval '10 minutes') - greatest(e.s, g.slot_start))::int AS seconds,
@@ -95,24 +101,30 @@ export async function listSlots(tx: Tx, ctx: WsCtx, opts: { userId: string; from
        ) AS g(slot_start)
       WHERE e.t > e.s
       ORDER BY g.slot_start`,
-    [ws, opts.userId, opts.from, opts.to],
+    [ws, opts.userId, opts.from, opts.to, client],
   );
 
+  const none = Promise.resolve([] as never[]);
   const [activity, shots, apps] = await Promise.all([
-    tx.q<{ slot_start: Date; activity_pct: number | null; keyboard_events: number; mouse_events: number }>(
+    !details ? none : tx.q<{ slot_start: Date; activity_pct: number | null; keyboard_events: number; mouse_events: number }>(
       `SELECT slot_start, activity_pct, keyboard_events, mouse_events FROM activity_slots
         WHERE workspace_id = $1 AND user_id = $2 AND slot_start >= $3 AND slot_start < $4`,
       [ws, opts.userId, slotStartOf(opts.from), opts.to],
     ),
-    tx.q<{ id: string; slot: Date; screen_index: number; width: number; height: number }>(
+    !details ? none : tx.q<{ id: string; slot: Date; screen_index: number; width: number; height: number }>(
       `SELECT id, coalesce(slot_start, to_timestamp(floor(extract(epoch FROM captured_at) / 600) * 600)) AS slot,
               screen_index, width, height
          FROM screenshots
         WHERE workspace_id = $1 AND user_id = $2 AND captured_at >= $3 AND captured_at < $4
+          -- A client only sees screens captured while their project's timer ran.
+          AND ($5::uuid IS NULL OR EXISTS (
+                SELECT 1 FROM time_entries e JOIN projects p ON p.id = e.project_id
+                 WHERE e.workspace_id = screenshots.workspace_id AND e.user_id = screenshots.user_id AND e.deleted_at IS NULL
+                   AND p.client_id = $5 AND e.started_at <= screenshots.captured_at AND coalesce(e.ended_at, 'infinity'::timestamptz) >= screenshots.captured_at))
         ORDER BY captured_at`,
-      [ws, opts.userId, slotStartOf(opts.from), opts.to],
+      [ws, opts.userId, slotStartOf(opts.from), opts.to, client],
     ),
-    tx.q<{ slot_start: Date; app_name: string; seconds: number }>(
+    !details ? none : tx.q<{ slot_start: Date; app_name: string; seconds: number }>(
       `SELECT slot_start, app_name, sum(seconds)::int AS seconds FROM app_usage
         WHERE workspace_id = $1 AND user_id = $2 AND slot_start >= $3 AND slot_start < $4
         GROUP BY slot_start, app_name`,
@@ -162,7 +174,7 @@ export async function listSlots(tx: Tx, ctx: WsCtx, opts: { userId: string; from
     }
   }
   // Seeing someone's time doesn't by itself allow seeing their screen.
-  const seeShots = opts.userId === ctx.userId || can(ctx.role, "screenshots.view_all");
+  const seeShots = opts.userId === ctx.userId || can(ctx.role, "screenshots.view_all") || (Boolean(client) && details);
   for (const sh of seeShots ? shots : []) {
     const s = bySlot.get(key(sh.slot));
     if (s) s.screenshots.push({ id: sh.id, screen: sh.screen_index, width: sh.width, height: sh.height });

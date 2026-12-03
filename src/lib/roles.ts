@@ -22,7 +22,7 @@ export const ROLE_HINT: Record<Role, string> = {
   lead: "Sees the team's time, manages tasks and approves timesheets.",
   member: "Tracks their own time on workspace projects.",
   freelancer: "Tracks time only on projects they're assigned to. Rates hidden.",
-  client_viewer: "Read-only reports for one client. Can't track time.",
+  client_viewer: "Sees one client's hours, slots and bills. Can approve weeks and comment, but not track or edit time.",
 };
 
 export type Permission =

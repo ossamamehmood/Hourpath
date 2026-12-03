@@ -222,6 +222,44 @@ export async function seed(slug: string): Promise<string> {
   return SHARE_TOKEN;
 }
 
+/**
+ * A client viewer for Harbor & Pine (Elena Brooks), who signs in with the
+ * owner's sample password. Adds a comment, a removal request and a past
+ * sign-off so the portal has something to show. Returns her email.
+ */
+export async function seedClientViewer(slug: string): Promise<string> {
+  const sql = postgres(process.env.SEED_DATABASE_URL!, { prepare: false, onnotice: () => {} });
+  try {
+    const [ws] = await sql`SELECT w.id, w.owner_id, u.password_hash FROM workspaces w JOIN users u ON u.id = w.owner_id WHERE w.slug = ${slug}`;
+    const [client] = await sql`SELECT id FROM clients WHERE workspace_id = ${ws.id} AND name = 'Harbor & Pine'`;
+    const email = `elena+${slug.slice(-6)}@harborpine.test`;
+    const [u] = await sql`
+      INSERT INTO users (email, name, password_hash, timezone, email_verified_at)
+      VALUES (${email}, 'Elena Brooks', ${ws.password_hash}, 'Europe/London', now()) RETURNING id`;
+    await sql`INSERT INTO memberships (workspace_id, user_id, role, client_id) VALUES (${ws.id}, ${u.id}, 'client_viewer', ${client.id})`;
+    // Two slots of the most recent finished Harbor & Pine entry that has a screenshot.
+    const slots = await sql<{ user_id: string; slot_start: Date }[]>`
+      SELECT s.user_id, s.slot_start FROM screenshots s
+        JOIN time_entries e ON e.id = s.time_entry_id JOIN projects p ON p.id = e.project_id
+       WHERE s.workspace_id = ${ws.id} AND p.client_id = ${client.id} AND e.ended_at IS NOT NULL
+       ORDER BY s.slot_start DESC LIMIT 2`;
+    if (slots[0]) {
+      await sql`INSERT INTO slot_comments (workspace_id, user_id, slot_start, author_id, kind, body, created_at)
+                VALUES (${ws.id}, ${slots[0].user_id}, ${slots[0].slot_start}, ${u.id}, 'comment', 'Love where the homepage hero is going. Can we try the darker green?', now() - interval '2 hours'),
+                       (${ws.id}, ${slots[0].user_id}, ${slots[0].slot_start}, ${ws.owner_id}, 'comment', 'Yes, we will send a darker option tomorrow.', now() - interval '90 minutes')`;
+    }
+    if (slots[1]) {
+      await sql`INSERT INTO slot_comments (workspace_id, user_id, slot_start, author_id, kind, body)
+                VALUES (${ws.id}, ${slots[1].user_id}, ${slots[1].slot_start}, ${u.id}, 'removal_request', 'This looks like a call with another client. Could you take it off?')`;
+    }
+    await sql`INSERT INTO client_approvals (workspace_id, client_id, week_start, status, decided_by, decided_at)
+              VALUES (${ws.id}, ${client.id}, date_trunc('week', now())::date - 7, 'approved', ${u.id}, now() - interval '3 days')`;
+    return email;
+  } finally {
+    await sql.end();
+  }
+}
+
 /** Same format as src/server/vault.ts, with the e2e server's fixed key. */
 function sealForTest(plain: Buffer, aad: string) {
   const key = process.env.SCREENSHOT_ENCRYPTION_KEY ? Buffer.from(process.env.SCREENSHOT_ENCRYPTION_KEY, "base64") : Buffer.alloc(32, 7);

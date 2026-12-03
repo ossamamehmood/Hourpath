@@ -20,6 +20,8 @@ type W = {
   trackApps: boolean;
   trackWindowTitles: boolean;
   allowSlotDelete: boolean;
+  portalDetails: boolean;
+  portalAmounts: boolean;
 };
 
 export function GeneralForm({ slug, w }: { slug: string; w: W }) {
@@ -117,6 +119,27 @@ export function CaptureForm({ slug, w }: { slug: string; w: W }) {
         hint="Removes that time with its screenshot and activity. Managers can always delete slots, and every deletion is logged."
       />
       <div><SubmitButton pendingLabel="Saving…">Save tracking policy</SubmitButton></div>
+    </ActionForm>
+  );
+}
+
+export function PortalForm({ slug, w }: { slug: string; w: W }) {
+  return (
+    <ActionForm action={updateWorkspaceAction.bind(null, slug)}>
+      <input type="hidden" name="section" value="portal" />
+      <Switch
+        name="portalAmounts"
+        defaultChecked={w.portalAmounts}
+        label="Client viewers see amounts"
+        hint="What's been billed, per project and per week, and budgets in money. Hours are always shown."
+      />
+      <Switch
+        name="portalDetails"
+        defaultChecked={w.portalDetails}
+        label="Client viewers see screenshots and activity"
+        hint="Only for time on their own projects: screenshots taken while that project's timer ran, activity levels and apps. Turn off to share hours and descriptions only."
+      />
+      <div><SubmitButton pendingLabel="Saving…">Save client portal</SubmitButton></div>
     </ActionForm>
   );
 }

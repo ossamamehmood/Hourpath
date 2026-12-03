@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { redirect } from "next/navigation";
+import { clientWeek } from "@/server/services/client-portal";
+import { ClientTimesheet } from "./client-timesheet";
 import { pageQuery } from "@/server/pages/context";
 import { approvalsFor, timesheet } from "@/server/services/time";
 import { listMembers, listProjects, listTasks } from "@/server/services/workspace";
@@ -26,13 +27,35 @@ export default async function TimesheetsPage({ params, searchParams }: PageProps
   const { ws } = await params;
   const sp = await searchParams;
   const data0 = await pageQuery(ws, async (_tx, ctx) => ctx);
-  if (data0.role === "client_viewer") redirect(`/app/${ws}/reports`);
+  if (data0.role === "client_viewer") {
+    // Clients get a read-only week of their projects, with sign-off.
+    const tz0 = data0.workspace.timezone;
+    const today0 = todayIn(tz0);
+    const asked = [sp.week, sp.date].find((v): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v));
+    const anchor0 = asked && asked <= today0 ? asked : today0;
+    const view = await pageQuery(ws, async (tx, c) => ({
+      week: await clientWeek(tx, c, { weekStart: weekStartOf(anchor0, c.workspace.week_start) }),
+      client: await tx.one<{ name: string }>(`SELECT name FROM clients WHERE id = $1`, [c.clientId]),
+    }));
+    return (
+      <ClientTimesheet
+        ws={ws}
+        week={view.week}
+        today={today0}
+        clientName={view.client?.name ?? "your"}
+        currency={data0.workspace.currency}
+        timezone={tz0}
+      />
+    );
+  }
   const ctx = data0;
   const tz = ctx.workspace.timezone;
   const today = todayIn(tz);
   const view: View = sp.view === "day" || sp.view === "month" ? sp.view : "week";
   const team = sp.scope === "team" && can(ctx.role, "time.view_all");
-  const anchor = typeof sp.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : today;
+  // Notifications link with ?week=, the page's own navigation with ?date=.
+  const asked = [sp.date, sp.week].find((v): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v));
+  const anchor = asked ?? today;
 
   let from = anchor;
   let to = anchor;

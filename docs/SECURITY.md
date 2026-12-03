@@ -20,6 +20,8 @@
 
 Role matrix in `src/lib/roles.ts`, enforced in services (`assertCan`). The UI only hides controls; it is never trusted.
 
+Client viewers (1.7) are scoped to one client in every query: the portal, the client timesheet, slots and slot comments only ever read time on projects whose `client_id` is theirs. Slots are rebuilt from those entries alone, so a slot that mixes two clients shows only this client's seconds. Screenshots reach a client viewer only when the workspace's "client viewers see screenshots and activity" setting is on and the capture was taken while one of their projects' timers ran; activity and apps follow the same setting, and amounts follow "client viewers see amounts". Clients can approve a week or ask for changes and comment on slots or ask for one to be removed; only the person who tracked the slot or a manager can act on a removal request.
+
 ## Input, CSRF, XSS
 
 - All inputs validated with Zod on the server.

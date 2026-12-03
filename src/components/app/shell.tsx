@@ -62,12 +62,12 @@ export function AppShell(props: Props) {
   const nav = [
     { href: base, label: "Dashboard", icon: LayoutDashboard, show: true, exact: true },
     { href: `${base}/time`, label: "Time", icon: Timer, show: can(role, "time.track") },
-    { href: `${base}/timesheets`, label: "Timesheets", icon: CalendarDays, show: role !== "client_viewer" },
+    { href: `${base}/timesheets`, label: "Timesheets", icon: CalendarDays, show: true },
     { href: `${base}/projects`, label: "Projects", icon: FolderKanban, show: true },
     { href: `${base}/clients`, label: "Clients", icon: Briefcase, show: role !== "freelancer" },
     { href: `${base}/reports`, label: "Reports", icon: BarChart3, show: true },
     { href: `${base}/team`, label: "Team", icon: Users, show: role !== "client_viewer" },
-    { href: `${base}/timeline`, label: "Timeline", icon: GalleryHorizontalEnd, show: can(role, "time.track") || can(role, "time.view_all") },
+    { href: `${base}/timeline`, label: "Timeline", icon: GalleryHorizontalEnd, show: can(role, "time.track") || can(role, "time.view_all") || role === "client_viewer" },
     { href: `${base}/activity`, label: "Activity log", icon: ScrollText, show: can(role, "audit.view") },
     { href: `${base}/settings`, label: "Settings", icon: Settings, show: can(role, "workspace.manage") },
   ].filter((n) => n.show);

@@ -29,13 +29,13 @@ export default function PrivacyPage() {
         start, and take a screenshot of every screen at a random moment in each capture interval the workspace sets.
       </p>
       <p>
-        Screenshots are encrypted before storage, visible only to the person captured and workspace admins, and deleted automatically after the workspace&apos;s retention period. If the
+        Screenshots are encrypted before storage, visible only to the person captured, workspace admins and, if the workspace allows it, the client whose project was being tracked, and deleted automatically after the workspace&apos;s retention period. If the
         workspace allows it, people can delete any 10-minute block of their own time, which removes its screenshots, activity and app data too. The server checks the workspace settings
         on every upload, so a modified app can&apos;t collect more than the workspace allows.
       </p>
       <h2>Who can see your data</h2>
       <p>
-        Your workspace&apos;s owners and admins control it. What each teammate sees depends on their role. Clients only see what a share link was set up to show. We use Vercel for hosting
+        Your workspace&apos;s owners and admins control it. What each teammate sees depends on their role. Clients only see what a share link was set up to show. A client invited into a workspace sees the time, slots and bills for their own projects; the workspace decides whether that includes screenshots and activity. We use Vercel for hosting
         and Neon for the database, and an email provider to send account emails. We don&apos;t sell personal data.
       </p>
       <h2>Retention and deletion</h2>

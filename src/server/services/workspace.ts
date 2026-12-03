@@ -24,6 +24,10 @@ export type Workspace = {
   track_apps: boolean;
   track_window_titles: boolean;
   allow_slot_delete: boolean;
+  /** Client viewers see screenshots, activity and apps for their projects. */
+  client_portal_details: boolean;
+  /** Client viewers see amounts billed and budgets in money. */
+  client_portal_amounts: boolean;
 };
 
 export type WsCtx = {
@@ -43,6 +47,7 @@ export async function loadCtx(tx: Tx, userId: string, slug: string): Promise<WsC
     `SELECT w.id, w.name, w.slug, w.owner_id, w.timezone, w.week_start, w.currency, w.default_rate_cents,
             w.screenshots_enabled, w.screenshot_interval_min, w.screenshot_retention_days, w.require_timesheet_approval,
             w.track_activity, w.track_apps, w.track_window_titles, w.allow_slot_delete,
+            w.client_portal_details, w.client_portal_amounts,
             m.role, m.client_id
        FROM workspaces w JOIN memberships m ON m.workspace_id = w.id
       WHERE w.slug = $1 AND m.user_id = $2 AND m.status = 'active'`,
@@ -115,6 +120,8 @@ export async function updateWorkspace(
     trackApps: boolean;
     trackWindowTitles: boolean;
     allowSlotDelete: boolean;
+    clientPortalDetails: boolean;
+    clientPortalAmounts: boolean;
   }>,
 ) {
   assertCan(ctx, "workspace.manage");
@@ -134,12 +141,14 @@ export async function updateWorkspace(
     // Window titles are only kept when app tracking is on.
     track_window_titles: (input.trackApps ?? w.track_apps) && (input.trackWindowTitles ?? w.track_window_titles),
     allow_slot_delete: input.allowSlotDelete ?? w.allow_slot_delete,
+    client_portal_details: input.clientPortalDetails ?? w.client_portal_details,
+    client_portal_amounts: input.clientPortalAmounts ?? w.client_portal_amounts,
   };
   await tx.q(
     `UPDATE workspaces SET name=$2, timezone=$3, currency=$4, week_start=$5, default_rate_cents=$6,
             require_timesheet_approval=$7, screenshots_enabled=$8, screenshot_interval_min=$9,
             screenshot_retention_days=$10, track_activity=$11, track_apps=$12, track_window_titles=$13,
-            allow_slot_delete=$14, updated_at=now()
+            allow_slot_delete=$14, client_portal_details=$15, client_portal_amounts=$16, updated_at=now()
       WHERE id=$1`,
     [
       w.id,
@@ -156,6 +165,8 @@ export async function updateWorkspace(
       next.track_apps,
       next.track_window_titles,
       next.allow_slot_delete,
+      next.client_portal_details,
+      next.client_portal_amounts,
     ],
   );
   const trackingChange =

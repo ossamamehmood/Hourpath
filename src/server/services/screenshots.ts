@@ -107,12 +107,18 @@ export async function listScreenshots(tx: Tx, ctx: WsCtx, opts: { userId?: strin
 
 /** One screenshot, decrypted. variant "thumb" returns the small preview when there is one. */
 export async function readScreenshot(tx: Tx, ctx: WsCtx, id: string, variant: "full" | "thumb" = "full") {
-  const s = await tx.one<{ user_id: string; mime: string; data: Buffer | Uint8Array; thumb: Buffer | Uint8Array | null }>(
-    `SELECT user_id, mime, data, ${variant === "thumb" ? "thumb" : "NULL::bytea AS thumb"} FROM screenshots WHERE id = $1 AND workspace_id = $2`,
-    [id, ctx.workspace.id],
+  const s = await tx.one<{ user_id: string; mime: string; data: Buffer | Uint8Array; thumb: Buffer | Uint8Array | null; for_client: boolean }>(
+    `SELECT s.user_id, s.mime, s.data, ${variant === "thumb" ? "s.thumb" : "NULL::bytea AS thumb"},
+            ($3::uuid IS NOT NULL AND EXISTS (
+              SELECT 1 FROM time_entries e JOIN projects p ON p.id = e.project_id
+               WHERE e.workspace_id = s.workspace_id AND e.user_id = s.user_id AND e.deleted_at IS NULL AND p.client_id = $3
+                 AND e.started_at <= s.captured_at AND coalesce(e.ended_at, 'infinity'::timestamptz) >= s.captured_at)) AS for_client
+       FROM screenshots s WHERE s.id = $1 AND s.workspace_id = $2`,
+    [id, ctx.workspace.id, ctx.role === "client_viewer" && ctx.workspace.client_portal_details ? ctx.clientId : null],
   );
   if (!s) throw new NotFoundError("Screenshot");
-  if (s.user_id !== ctx.userId && !can(ctx.role, "screenshots.view_all")) throw new NotFoundError("Screenshot");
+  // Client viewers see captures taken while their project's timer ran, when the workspace allows it.
+  if (s.user_id !== ctx.userId && !can(ctx.role, "screenshots.view_all") && !s.for_client) throw new NotFoundError("Screenshot");
   if (variant === "thumb" && s.thumb) return { mime: "image/webp", body: open(s.thumb, `${ctx.workspace.id}:${id}:thumb`) };
   return { mime: s.mime, body: open(s.data, `${ctx.workspace.id}:${id}`) };
 }

@@ -93,7 +93,7 @@ export default async function TeamPage({ params }: PageProps<"/app/[ws]/team">) 
               ))}
             </tbody>
           </table>
-          <p className="px-3 pt-3 text-xs text-subtle">Client viewers see read-only reports for their one client.</p>
+          <p className="px-3 pt-3 text-xs text-subtle">Client viewers see their client&apos;s hours, slots and bills, approve weeks and comment on slots. They can&apos;t track or edit time.</p>
         </div>
       </Panel>
     </div>

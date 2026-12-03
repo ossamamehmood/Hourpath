@@ -14,6 +14,8 @@ import * as time from "@/server/services/time";
 import * as share from "@/server/services/share";
 import * as shots from "@/server/services/screenshots";
 import * as slots from "@/server/services/slots";
+import * as portal from "@/server/services/client-portal";
+import * as slotComments from "@/server/services/slot-comments";
 import { markAllRead } from "@/server/services/notifications";
 import { changePassword } from "@/server/services/auth";
 import { audit } from "@/server/services/audit";
@@ -67,6 +69,13 @@ export async function createWorkspaceAction(_: ActionState, fd: FormData): Promi
 export async function updateWorkspaceAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
   return runAction(async () => {
     const section = str(fd, "section");
+    if (section === "portal") {
+      await inWorkspace(slug, (tx, ctx) =>
+        ws.updateWorkspace(tx, ctx, { clientPortalDetails: bool(fd, "portalDetails"), clientPortalAmounts: bool(fd, "portalAmounts") }),
+      );
+      refresh(slug);
+      return done("Client portal settings saved");
+    }
     if (section === "capture") {
       const input = z
         .object({ interval: z.coerce.number().int().min(2).max(60), retention: z.coerce.number().int().min(1).max(365) })
@@ -418,6 +427,59 @@ export async function deleteSlotAction(slug: string, userId: string, slotStartIs
     const removed = await inWorkspace(slug, (tx, ctx) => slots.deleteSlot(tx, ctx, { userId: uuid.parse(userId), slotStart: new Date(slotStart) }));
     refresh(slug);
     return done(removed > 0 ? `Removed ${Math.round(removed / 60)} min` : "Slot cleared");
+  });
+}
+
+/* ------------------------------------------------------------------------- */
+/* Client portal and slot comments                                            */
+/* ------------------------------------------------------------------------- */
+
+export async function decideClientWeekAction(
+  slug: string,
+  weekStart: string,
+  status: "approved" | "changes_requested" | "undo",
+  note?: string,
+): Promise<ActionState> {
+  return runAction(async () => {
+    const s = z.enum(["approved", "changes_requested", "undo"]).parse(status);
+    await inWorkspace(slug, (tx, ctx) => portal.decideClientWeek(tx, ctx, { weekStart: isoDate.parse(weekStart), status: s, note: note?.slice(0, 1000) }));
+    refresh(slug);
+    return done(s === "approved" ? "Week approved. The team has been told." : s === "undo" ? "Decision withdrawn" : "Sent to the team with your note");
+  });
+}
+
+export async function addSlotCommentAction(
+  slug: string,
+  userId: string,
+  slotStartIso: string,
+  kind: "comment" | "removal_request",
+  body: string,
+): Promise<ActionState> {
+  return runAction(async () => {
+    const slotStart = z.string().datetime({ offset: true }).parse(slotStartIso);
+    const k = z.enum(["comment", "removal_request"]).parse(kind);
+    await inWorkspace(slug, (tx, ctx) =>
+      slotComments.addSlotComment(tx, ctx, { userId: uuid.parse(userId), slotStart: new Date(slotStart), kind: k, body: z.string().max(2000).parse(body) }),
+    );
+    refresh(slug, "/timeline");
+    return done(k === "removal_request" ? "Removal requested. They've been told." : "Comment posted");
+  });
+}
+
+export async function resolveSlotRequestAction(slug: string, id: string, outcome: "removed" | "kept", reply?: string): Promise<ActionState> {
+  return runAction(async () => {
+    const o = z.enum(["removed", "kept"]).parse(outcome);
+    const removed = await inWorkspace(slug, (tx, ctx) => slotComments.resolveRemovalRequest(tx, ctx, { id: uuid.parse(id), outcome: o, reply: reply?.slice(0, 2000) }));
+    refresh(slug);
+    return done(o === "removed" ? `Removed ${Math.round(removed / 60)} min` : "Kept. They'll see your reply.");
+  });
+}
+
+export async function deleteSlotCommentAction(slug: string, id: string): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => slotComments.deleteSlotComment(tx, ctx, uuid.parse(id)));
+    refresh(slug, "/timeline");
+    return done("Comment deleted");
   });
 }
 

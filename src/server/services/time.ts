@@ -412,7 +412,7 @@ export async function submitTimesheet(tx: Tx, ctx: WsCtx, weekStart: string) {
       userId: a.user_id,
       kind: "timesheet_submitted",
       title: `A timesheet for the week of ${weekStart} is waiting for review`,
-      href: `/app/${ctx.workspace.slug}/timesheets?view=team&week=${weekStart}`,
+      href: `/app/${ctx.workspace.slug}/timesheets?scope=team&week=${weekStart}`,
     });
   }
 }
