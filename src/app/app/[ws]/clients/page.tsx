@@ -51,7 +51,7 @@ export default async function ClientsPage({ params, searchParams }: PageProps<"/
             </thead>
             <tbody>
               {list.map((c) => (
-                <tr key={c.id} className="hover:bg-[color-mix(in_oklab,var(--bg-raised)_95%,var(--fg))]">
+                <tr key={c.id} className="hover:bg-[color-mix(in_oklab,var(--signal-500)_8%,var(--bg-raised))]">
                   <Td>
                     <Link href={`/app/${ws}/clients/${c.id}`} className="font-medium hover:underline">{c.name}</Link>
                     {c.archived_at && <Badge tone="warning" className="ml-2">Archived</Badge>}

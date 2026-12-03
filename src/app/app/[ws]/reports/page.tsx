@@ -19,7 +19,7 @@ import {
   PROJECT_COLOR_VAR,
 } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { EmptyState, PageHeader, Panel, Stat } from "@/components/ui/misc";
+import { EmptyState, PageHeader, Panel, Stat, tile } from "@/components/ui/misc";
 import { buttonClass } from "@/components/ui/button-styles";
 import { Input, Select } from "@/components/ui/field";
 import { BillableSplit } from "@/components/app/charts";
@@ -227,21 +227,21 @@ export default async function ReportsPage({
       </form>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Panel className="p-5">
+        <Panel className="portal-tile hp-rise p-5" style={tile("lime", 0)}>
           <Stat
             label="Total"
             value={duration(summary.totals.seconds)}
             sub={`${summary.totals.entries} entries`}
           />
         </Panel>
-        <Panel className="p-5">
+        <Panel className="portal-tile hp-rise p-5" style={tile("teal", 1)}>
           <Stat
             label="Billable"
             value={duration(summary.totals.billable_seconds)}
             sub={`${percent(summary.totals.billable_seconds, summary.totals.seconds)}% of total`}
           />
         </Panel>
-        <Panel className="p-5">
+        <Panel className="portal-tile hp-rise p-5" style={tile("amber", 2)}>
           <Stat
             label="Non-billable"
             value={duration(
@@ -249,7 +249,7 @@ export default async function ReportsPage({
             )}
           />
         </Panel>
-        <Panel className="p-5">
+        <Panel className="portal-tile hp-rise p-5" style={tile("sky", 3)}>
           {showRates ? (
             <Stat
               label="Billable amount"

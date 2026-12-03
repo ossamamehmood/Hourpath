@@ -87,15 +87,19 @@ export function TimerBar({ slug, running: initial, serverNow, projects, tasks, e
     <section
       aria-label="Timer"
       className={cn(
-        "relative overflow-hidden rounded-2xl border bg-raised shadow-2 transition-colors duration-500",
-        isRunning ? (paused ? "border-[color-mix(in_oklab,var(--amber-500)_45%,transparent)]" : "border-[color-mix(in_oklab,var(--signal-500)_55%,transparent)]") : "border-line",
+        "relative overflow-hidden rounded-[1.25rem] border bg-raised shadow-2 transition-[border-color,box-shadow] duration-500",
+        isRunning
+          ? paused
+            ? "border-[color-mix(in_oklab,var(--amber-500)_45%,transparent)]"
+            : "timer-live border-[color-mix(in_oklab,var(--signal-500)_60%,transparent)]"
+          : "border-line",
       )}
     >
       {/* The route line: fills as the hour progresses. */}
       <div className="absolute inset-x-0 top-0 h-[3px] bg-sunken" aria-hidden>
         <motion.div
           className="h-full origin-left"
-          style={{ background: paused ? "var(--amber-500)" : "var(--signal-500)" }}
+          style={{ background: paused ? "var(--amber-500)" : "linear-gradient(90deg, var(--signal-600), var(--signal-300))" }}
           animate={{ scaleX: isRunning ? (seconds % 3600) / 3600 || 0.002 : 0 }}
           transition={reduce ? { duration: 0 } : { duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
         />
@@ -194,7 +198,9 @@ export function TimerBar({ slug, running: initial, serverNow, projects, tasks, e
               disabled={t.busy && !isRunning}
               className={cn(
                 "group relative flex h-11 min-w-[104px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all active:scale-[0.97]",
-                isRunning ? "bg-fg text-bg hover:brightness-110" : "bg-accent text-accent-fg hover:bg-accent-hover",
+                isRunning
+                  ? "bg-fg text-bg hover:brightness-110"
+                  : "btn-shine bg-[linear-gradient(180deg,var(--signal-400),var(--signal-500))] text-accent-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.45),0_10px_24px_-12px_rgb(159_196_29/0.95)] hover:-translate-y-px",
               )}
               aria-label={isRunning ? "Stop timer" : "Start timer"}
             >

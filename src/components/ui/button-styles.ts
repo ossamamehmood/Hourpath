@@ -10,8 +10,10 @@ const base =
   "active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-fg text-bg hover:bg-[color-mix(in_oklab,var(--fg)_86%,var(--accent))] shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]",
-  accent: "bg-accent text-accent-fg hover:bg-accent-hover shadow-[inset_0_-1px_0_rgb(0_0_0/0.12)]",
+  primary:
+    "bg-fg text-bg hover:bg-[color-mix(in_oklab,var(--fg)_86%,var(--accent))] shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_10px_24px_-12px_rgb(110_138_16/0.8)]",
+  accent:
+    "btn-shine bg-[linear-gradient(180deg,var(--signal-400),var(--signal-500))] text-accent-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.45),inset_0_-1px_0_rgb(0_0_0/0.12),0_8px_22px_-12px_rgb(159_196_29/0.9)] hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.45),0_12px_28px_-10px_rgb(159_196_29/0.95)] hover:-translate-y-px",
   secondary: "bg-raised text-fg border border-line-strong hover:border-[color-mix(in_oklab,var(--fg)_35%,transparent)] shadow-1",
   ghost: "text-muted hover:text-fg hover:bg-sunken",
   danger: "bg-danger text-white hover:brightness-110",

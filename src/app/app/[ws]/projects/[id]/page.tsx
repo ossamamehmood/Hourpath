@@ -8,7 +8,7 @@ import { toEntryDTO, toProjectOptions, toTaskOptions } from "@/server/pages/dto"
 import { NotFoundError } from "@/server/errors";
 import { can } from "@/lib/roles";
 import { duration, money, percent, todayIn } from "@/lib/format";
-import { Avatar, Badge, EmptyState, Panel, PanelHeader, Progress, ProjectDot, Stat } from "@/components/ui/misc";
+import { Avatar, Badge, EmptyState, Panel, PanelHeader, Progress, ProjectDot, Stat, tile } from "@/components/ui/misc";
 import { EntriesList } from "@/components/app/entries-list";
 import { TasksPanel } from "@/components/app/tasks-panel";
 import { ArchiveButton } from "@/components/app/archive-button";
@@ -104,10 +104,10 @@ export default async function ProjectPage({ params }: PageProps<"/app/[ws]/proje
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Panel className="p-5">
+        <Panel className="portal-tile hp-rise p-5" style={tile("lime", 0)}>
           <Stat label="Tracked" value={duration(p.tracked_seconds)} sub={`${percent(p.billable_seconds, p.tracked_seconds)}% billable`} />
         </Panel>
-        <Panel className="p-5">
+        <Panel className="portal-tile hp-rise p-5" style={tile("teal", 1)}>
           <Stat
             label="Budget"
             value={used == null ? "None" : `${Math.round(used * 100)}%`}
@@ -115,14 +115,14 @@ export default async function ProjectPage({ params }: PageProps<"/app/[ws]/proje
           />
           {used != null && <Progress className="mt-3" value={used} max={1} tone={used >= 1 ? "danger" : used >= 0.8 ? "warning" : "accent"} label="Budget used" />}
         </Panel>
-        <Panel className="p-5">
+        <Panel className="portal-tile hp-rise p-5" style={tile("amber", 2)}>
           <Stat
             label="Deadline"
             value={p.deadline ? new Date(`${p.deadline}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "None"}
             sub={daysLeft == null ? "No due date" : daysLeft < 0 ? `${-daysLeft} days overdue` : daysLeft === 0 ? "Due today" : `${daysLeft} days left`}
           />
         </Panel>
-        <Panel className="p-5">
+        <Panel className="portal-tile hp-rise p-5" style={tile("sky", 3)}>
           {showRates ? (
             <Stat label={p.billing_type === "fixed" ? "Fixed price" : "Billable value"} value={money(p.billable_amount_cents, ctx.workspace.currency)} sub={p.billing_type === "fixed" ? "Agreed price for the project" : "Billable time × rate"} />
           ) : (

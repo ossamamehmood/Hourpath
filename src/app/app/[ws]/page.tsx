@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Clock3, FolderKanban, Users } from "lucide-react";
+import { CalendarCheck2, Clock3, FolderKanban, Hourglass, Sparkles, Users } from "lucide-react";
 import { pageQuery } from "@/server/pages/context";
 import { dashboard } from "@/server/services/reports";
 import { listProjects, listTasks, setupProgress } from "@/server/services/workspace";
@@ -9,8 +9,9 @@ import { SetupChecklist } from "@/components/app/setup-checklist";
 import { getRunning, listEntries } from "@/server/services/time";
 import { toEntryDTO, toProjectOptions, toRunningDTO, toTaskOptions } from "@/server/pages/dto";
 import { can } from "@/lib/roles";
-import { addDays, dayLabel, duration, money, percent, relative, todayIn } from "@/lib/format";
-import { Avatar, Badge, EmptyState, PageHeader, Panel, PanelHeader, Progress, ProjectDot, Stat } from "@/components/ui/misc";
+import { PROJECT_COLOR_VAR, addDays, dayLabel, duration, money, percent, relative, todayIn } from "@/lib/format";
+import { Avatar, Badge, EmptyState, Panel, PanelHeader, Progress, ProjectDot, StatTile } from "@/components/ui/misc";
+import { CountUp } from "@/components/portal/portal-ui";
 import { ButtonLink } from "@/components/ui/button";
 import { DailyBars, BillableSplit } from "@/components/app/charts";
 import { TimerBar } from "@/components/app/timer-bar";
@@ -73,23 +74,67 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
 
   return (
     <div className="grid gap-6">
-      <PageHeader
-        eyebrow={dayLabel(today, { weekday: "long", month: "long", day: "numeric" })}
-        title={welcome ? `${ctx.workspace.name} is ready.` : `${greeting}, ${firstName}.`}
-        description={
-          welcome
-            ? "Add a client and a project, then start the timer. You can invite your team any time."
-            : d.teamView
-              ? "Where the team's hours are going this week."
-              : "Where your hours are going this week."
-        }
-        actions={
-          <>
-            <ButtonLink href={`/app/${ws}/reports`} variant="secondary" size="sm">Reports</ButtonLink>
-            {data.tracks && <ButtonLink href={`/app/${ws}/time`} size="sm">Open timer</ButtonLink>}
-          </>
-        }
-      />
+      <section className="portal-hero hp-rise rounded-[1.5rem] px-6 py-7 shadow-3 sm:px-9 sm:py-8" aria-label="This week">
+        <div className="portal-sheen" aria-hidden />
+        <div className="grid gap-7 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-end">
+          <div>
+            <p className="flex items-center gap-2 text-[13px] text-[#d7f59a]">
+              <Sparkles className="h-4 w-4" aria-hidden />
+              {dayLabel(today, { weekday: "long", month: "long", day: "numeric" })}
+            </p>
+            <h1 className="mt-3 font-display text-[clamp(2rem,4.4vw,3.1rem)] font-semibold leading-[1.02] tracking-[-0.04em] text-white">
+              {welcome ? `${ctx.workspace.name} is ready.` : `${greeting}, ${firstName}.`}
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/75">
+              {welcome
+                ? "Add a client and a project, then start the timer. You can invite your team any time."
+                : d.teamView
+                  ? "Where the team's hours are going this week."
+                  : "Where your hours are going this week."}
+            </p>
+            {d.teamView && d.running.length > 0 && (
+              <div className="mt-5 flex items-center gap-3">
+                <span className="flex -space-x-2">
+                  {d.running.slice(0, 5).map((r) => (
+                    <span key={r.user_id} className="rounded-full ring-2 ring-[#134a2f]">
+                      <Avatar name={r.user_name} size={30} userId={r.user_id} version={d.team.find((m) => m.user_id === r.user_id)?.avatar_updated_at} />
+                    </span>
+                  ))}
+                </span>
+                <span className="flex items-center gap-2 text-[13px] text-white/80">
+                  <span className="live-dot" aria-hidden />
+                  {d.running.length} tracking right now
+                </span>
+              </div>
+            )}
+            <div className="mt-6 flex flex-wrap gap-2">
+              {data.tracks && (
+                <ButtonLink href={`/app/${ws}/time`} variant="accent" size="md">
+                  Open timer
+                </ButtonLink>
+              )}
+              <ButtonLink href={`/app/${ws}/reports`} variant="secondary" size="md" className="border-white/25 bg-white/10 text-white shadow-none hover:border-white/50">
+                Reports
+              </ButtonLink>
+            </div>
+          </div>
+          <div className="rounded-2xl border border-white/15 bg-white/[0.07] p-5 backdrop-blur-sm">
+            <p className="text-[13px] text-white/70">{scope} this week</p>
+            <p className="mt-1 font-display text-[clamp(2.4rem,5vw,3.5rem)] font-semibold leading-none tracking-[-0.045em] text-[#e0fd8c]">
+              <CountUp value={d.totals.week} kind="duration" />
+            </p>
+            <div className="mt-4 grid gap-1.5">
+              <div className="h-2 overflow-hidden rounded-full bg-white/10" aria-hidden>
+                <div className="hp-grow h-full rounded-full bg-[linear-gradient(90deg,var(--signal-500),var(--signal-300))]" style={{ width: `${percent(d.totals.week_billable, d.totals.week)}%` }} />
+              </div>
+              <p className="flex justify-between text-xs text-white/70">
+                <span>{percent(d.totals.week_billable, d.totals.week)}% billable</span>
+                <span>{duration(d.totals.today)} today</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {data.tracks && <TimerBar slug={ws} running={toRunningDTO(runningHere)} elsewhere={elsewhere} serverNow={serverNow()} projects={data.projects} tasks={data.tasks} />}
 
@@ -107,26 +152,14 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
       )}
 
       <section aria-label="Totals" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Panel className="p-5">
-          <Stat label={`${scope} today`} value={duration(d.totals.today)} />
-        </Panel>
-        <Panel className="p-5">
-          <Stat label={`${scope} this week`} value={duration(d.totals.week)} sub={`${percent(d.totals.week_billable, d.totals.week)}% billable`} />
-        </Panel>
-        <Panel className="p-5">
-          <Stat label={`${scope} this month`} value={duration(d.totals.month)} sub={`${duration(d.totals.month_billable)} billable`} />
-        </Panel>
-        <Panel className="p-5">
-          {d.teamView ? (
-            <Stat
-              label="Active people"
-              value={`${d.activeMembers.n}/${d.activeMembers.total}`}
-              sub={d.running.length ? `${d.running.length} tracking right now` : "Nobody tracking right now"}
-            />
-          ) : (
-            <Stat label="All time" value={duration(d.totals.all_time)} sub="Tracked in this workspace" />
-          )}
-        </Panel>
+        <StatTile index={1} tint="lime" icon={<Clock3 className="h-[18px] w-[18px]" />} label={`${scope} today`} value={<CountUp value={d.totals.today} kind="duration" />} sub={d.running.length ? `${d.running.length} timer${d.running.length === 1 ? "" : "s"} running` : "No timer running"} />
+        <StatTile index={2} tint="teal" icon={<CalendarCheck2 className="h-[18px] w-[18px]" />} label={`${scope} this month`} value={<CountUp value={d.totals.month} kind="duration" />} sub={`${duration(d.totals.month_billable)} billable`} />
+        <StatTile index={3} tint="amber" icon={<Hourglass className="h-[18px] w-[18px]" />} label="All time" value={<CountUp value={d.totals.all_time} kind="duration" />} sub="Tracked in this workspace" />
+        {d.teamView ? (
+          <StatTile index={4} tint="sky" icon={<Users className="h-[18px] w-[18px]" />} label="Active people" value={`${d.activeMembers.n}/${d.activeMembers.total}`} sub="Tracked time in the last 7 days" />
+        ) : (
+          <StatTile index={4} tint="sky" icon={<FolderKanban className="h-[18px] w-[18px]" />} label="Projects" value={<CountUp value={data.projectCount} kind="int" />} sub="You can track on" />
+        )}
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -159,10 +192,10 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
               d.team.length === 0 ? (
                 <li><EmptyState icon={<Users className="h-6 w-6" />} title="Just you so far" body="Invite teammates to see their activity here." className="py-8" /></li>
               ) : (
-                d.team.slice(0, 7).map((m) => {
+                d.team.slice(0, 7).map((m, i) => {
                   const live = d.running.find((r) => r.user_id === m.user_id);
                   return (
-                    <li key={m.user_id} className="flex items-center gap-3 rounded-xl px-3 py-2.5">
+                    <li key={m.user_id} className="hp-rise flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-sunken" style={{ ["--i" as string]: i + 4 }}>
                       <Avatar name={m.name} size={30} userId={m.user_id} version={m.avatar_updated_at} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{m.name}</p>
@@ -189,8 +222,8 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
             ) : data.recent.length === 0 ? (
               <li><EmptyState icon={<Clock3 className="h-6 w-6" />} title="Nothing tracked yet" className="py-8" /></li>
             ) : (
-              data.recent.map((e) => (
-                <li key={e.id} className="flex items-center gap-3 rounded-xl px-3 py-2.5">
+              data.recent.map((e, i) => (
+                <li key={e.id} className="hp-rise flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-sunken" style={{ ["--i" as string]: i + 4 }}>
                   <ProjectDot color={e.projectColor} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm">{e.description || <span className="text-subtle">No description</span>}</p>
@@ -219,15 +252,16 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
             className="py-10"
           />
         ) : (
-          <ul className="grid gap-px overflow-hidden rounded-b-2xl border-t border-line bg-[var(--line)] sm:grid-cols-2">
+          <ul className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
             {d.projects.map((p) => {
               const budgetSeconds = p.budget_minutes ? p.budget_minutes * 60 : null;
               const used = budgetSeconds ? p.tracked_seconds / budgetSeconds : p.budget_cents ? p.amount_cents / p.budget_cents : null;
               const tone = used == null ? "secondary" : used >= 1 ? "danger" : used >= 0.8 ? "warning" : "accent";
               const daysLeft = p.deadline ? Math.ceil((Date.parse(`${p.deadline}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5) : null;
               return (
-                <li key={p.id} className="bg-raised">
-                  <Link href={`/app/${ws}/projects/${p.id}`} className="block p-5 transition-colors hover:bg-[color-mix(in_oklab,var(--bg-raised)_92%,var(--fg))]">
+                <li key={p.id} className="hp-lift relative overflow-hidden rounded-2xl border border-line bg-bg">
+                  <span className="absolute inset-x-0 top-0 h-1" style={{ background: `linear-gradient(90deg, ${PROJECT_COLOR_VAR[p.color] ?? "var(--signal-500)"}, transparent)` }} aria-hidden />
+                  <Link href={`/app/${ws}/projects/${p.id}`} className="block p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="flex items-center gap-2 truncate font-medium"><ProjectDot color={p.color} />{p.name}</p>
