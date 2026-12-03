@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, KeyRound, Link2Off } from "lucide-react";
 import { withSystem } from "@/server/db/context";
 import { openPublicReport } from "@/server/services/share";
 import { requestMeta } from "@/server/request";
+import { isRateLimited, rateLimit, SHARE_MISS_LIMIT, SHARE_MISS_WINDOW, shareMissKey } from "@/server/rate-limit";
 import { hmac } from "@/server/crypto";
 import { dayLabel, duration, hours, money, percent } from "@/lib/format";
 import { Logo } from "@/components/brand/logo";
@@ -52,7 +53,12 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
   const jar = await cookies();
   const unlocked = jar.get(`hp_r_${hmac(token).slice(0, 16)}`)?.value === hmac(`unlock:${token}`);
   const meta = await requestMeta();
-  const state = await withSystem((tx) => openPublicReport(tx, token, { unlocked, ipHash: meta.ipHash, userAgent: meta.userAgent, day: view === "day" ? wantedDay : undefined }));
+  // Someone trying link after link gets "not found" for every link for a while.
+  const locked = await isRateLimited(shareMissKey(meta.ipHash), SHARE_MISS_LIMIT, SHARE_MISS_WINDOW);
+  const state = locked
+    ? ({ status: "not_found" } as const)
+    : await withSystem((tx) => openPublicReport(tx, token, { unlocked, ipHash: meta.ipHash, userAgent: meta.userAgent, day: view === "day" ? wantedDay : undefined }));
+  if (state.status === "not_found" && !locked) await rateLimit(shareMissKey(meta.ipHash), SHARE_MISS_LIMIT, SHARE_MISS_WINDOW);
 
   if (state.status === "not_found") return <Message icon={<Link2Off className="h-6 w-6" />} title="Report not found" body="This link isn't valid. Check you copied all of it, or ask the sender for a new one." />;
   if (state.status === "revoked") return <Message icon={<Link2Off className="h-6 w-6" />} title="This link was turned off" body="The sender revoked access to this report. Ask them for a new link if you still need it." />;

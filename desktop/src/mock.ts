@@ -74,7 +74,9 @@ const projects: Project[] = [
 ];
 
 export function installMock(screen: string) {
-  let view = (SCREENS[screen] ?? SCREENS.main)();
+  // Only the screens defined above: the name comes from the URL.
+  const make = Object.hasOwn(SCREENS, screen) ? SCREENS[screen] : SCREENS.main;
+  let view = make();
   mockWindows("main");
   mockIPC((cmd, args) => {
     const a = (args ?? {}) as Record<string, unknown>;
@@ -95,7 +97,10 @@ export function installMock(screen: string) {
       case "get_autostart":
         return true;
       case "check_update":
-        return { current: "1.2.0", latest: "1.2.0", newer: false, url: "", automatic: true };
+        // Add &update=1 to the URL to preview the "update ready" banner.
+        return new URLSearchParams(location.search).has("update")
+          ? { current: "1.3.0", latest: "1.4.0", newer: true, url: "", automatic: true }
+          : { current: "1.3.0", latest: "1.3.0", newer: false, url: "", automatic: true };
       case "install_update":
         return null;
       case "plugin:event|listen":
