@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.7.0 (December 3, 2026)
+
+### Added
+
+- Client portal. People invited as client viewers now land on a live, green portal for their client: hours this week with a count-up, who's working right now, totals for the month and all time, what's been billed, every project with budget progress, the last 14 days, the latest entries and their past sign-offs.
+- Client timesheet. Client viewers get a read-only week of every hour on their projects, by person and day, with amounts and every entry. Each day links to its 10-minute slots.
+- Weekly sign-off. Clients can approve a week's hours or ask for changes with a note. Owners, admins and managers are notified, and the client's page shows every decision.
+- Slot comments. Anyone who can see a 10-minute slot can comment on it from the Timeline, including clients on their own projects. Clients and managers can ask for a slot to be removed (for example, for inactivity); the person who tracked it or a manager removes the time or keeps it with a reply, and everyone in the thread is notified. Notification links open the slot straight to its comments.
+- Timeline for clients: pick anyone who worked on their projects and see their slots, screenshots and activity for that work only.
+- Settings, Client portal: choose whether client viewers see amounts, and whether they see screenshots, activity and apps.
+
+### Security
+
+- Client viewers are scoped to their client in every new query. Slots are rebuilt from that client's entries alone, and a screenshot is shown only when it was taken while one of their projects' timers ran. Covered by new unit tests.
+
+### Fixed
+
+- "Timesheet waiting for review" notifications now open the team view of the right week.
+
 ## 1.6.2 (December 3, 2026)
 
 ### Added

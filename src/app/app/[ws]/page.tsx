@@ -15,12 +15,29 @@ import { ButtonLink } from "@/components/ui/button";
 import { DailyBars, BillableSplit } from "@/components/app/charts";
 import { TimerBar } from "@/components/app/timer-bar";
 import { daysFromNow, serverNow } from "@/server/clock";
+import { portalOverview } from "@/server/services/client-portal";
+import { ClientPortal } from "./client-portal";
 
 export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage({ params, searchParams }: PageProps<"/app/[ws]">) {
   const { ws } = await params;
   const { welcome } = await searchParams;
+  // Client viewers get their own portal instead of the team dashboard.
+  const portal = await pageQuery(ws, async (tx, ctx, user) =>
+    ctx.role === "client_viewer" ? { ctx, user, data: await portalOverview(tx, ctx) } : null,
+  );
+  if (portal) {
+    return (
+      <ClientPortal
+        ws={ws}
+        workspaceName={portal.ctx.workspace.name}
+        currency={portal.ctx.workspace.currency}
+        firstName={portal.user.name.split(" ")[0]}
+        data={portal.data}
+      />
+    );
+  }
   const data = await pageQuery(ws, async (tx, ctx, user) => {
     const d = await dashboard(tx, ctx);
     const tracks = can(ctx.role, "time.track");

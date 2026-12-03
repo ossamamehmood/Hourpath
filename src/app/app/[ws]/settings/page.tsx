@@ -1,7 +1,7 @@
 import { requirePermission } from "@/server/pages/context";
 import { can } from "@/lib/roles";
 import { PageHeader, Panel, PanelHeader } from "@/components/ui/misc";
-import { CaptureForm, DeleteWorkspaceForm, GeneralForm } from "./settings-forms";
+import { CaptureForm, DeleteWorkspaceForm, GeneralForm, PortalForm } from "./settings-forms";
 import { isVaultConfigured } from "@/server/vault";
 
 export const metadata = { title: "Settings" };
@@ -24,6 +24,8 @@ export default async function SettingsPage({ params }: PageProps<"/app/[ws]/sett
     trackApps: w.track_apps,
     trackWindowTitles: w.track_window_titles,
     allowSlotDelete: w.allow_slot_delete,
+    portalDetails: w.client_portal_details,
+    portalAmounts: w.client_portal_amounts,
   };
   return (
     <div className="grid max-w-3xl gap-6">
@@ -41,6 +43,15 @@ export default async function SettingsPage({ params }: PageProps<"/app/[ws]/sett
         />
         <div className="px-5 pb-5">
           {isVaultConfigured() ? <CaptureForm slug={ws} w={values} /> : <p className="text-sm text-warning">Screen capture needs an encryption key configured on the server before it can be turned on.</p>}
+        </div>
+      </Panel>
+      <Panel>
+        <PanelHeader
+          title="Client portal"
+          description="What people you invite as client viewers see. They always see hours, people and descriptions for their own client's projects, can approve weeks, and can comment on slots."
+        />
+        <div className="px-5 pb-5">
+          <PortalForm slug={ws} w={values} />
         </div>
       </Panel>
       {can(ctx.role, "workspace.delete") && (

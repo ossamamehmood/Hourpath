@@ -9,7 +9,7 @@ Postgres (Neon). Migrations: `db/migrations/*.sql`, applied in order and recorde
 | `users` | Accounts | `email` unique, lowercase; soft delete |
 | `sessions` | Login sessions | `id` = SHA-256 of the token |
 | `email_tokens` | Verify / reset links | `token_hash` unique, single use, expiry |
-| `workspaces` | Tenants | `slug` unique and format-checked; capture policy columns |
+| `workspaces` | Tenants | `slug` unique and format-checked; capture policy columns; `client_portal_details` and `client_portal_amounts` decide what client viewers see |
 | `memberships` | User ↔ workspace with role | unique (workspace, user); client viewers must have `client_id` |
 | `invitations` | Pending invites | one open invite per (workspace, email); 7-day expiry |
 | `clients` | Clients | unique (workspace, id) for composite foreign keys |
@@ -18,6 +18,8 @@ Postgres (Neon). Migrations: `db/migrations/*.sql`, applied in order and recorde
 | `tasks` | Tasks | project in same workspace |
 | `time_entries` | Time | see below |
 | `timesheet_approvals` | Weekly submit/approve | unique (workspace, user, week_start) |
+| `client_approvals` | A client's sign-off on one week: `approved` or `changes_requested` with a note | unique (workspace, client, week_start); cascades with the client |
+| `slot_comments` | Comments on someone's 10-minute slot; `kind` is `comment` or `removal_request`; requests record `resolution` (`removed` or `kept`) | indexed by (workspace, user, slot_start) |
 | `share_links` | Client links | `token_hash` unique; client or project required; dates ordered; `all_time` covers every day up to today; `token_sealed` is the token encrypted with the server key, for Copy link |
 | `share_link_access` | Link access log | outcome: viewed / password_failed / expired / revoked |
 | `screenshots` | Encrypted captures | ≤ 600KB; mime whitelist |

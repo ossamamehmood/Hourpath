@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Link2 } from "lucide-react";
 import { pageQuery } from "@/server/pages/context";
 import { getClient, listProjects, listClients } from "@/server/services/workspace";
+import { recentDecisions } from "@/server/services/client-portal";
 import { NotFoundError } from "@/server/errors";
 import { can } from "@/lib/roles";
-import { duration, money, percent } from "@/lib/format";
+import { dayLabel, duration, money, percent, relative } from "@/lib/format";
 import { Badge, EmptyState, Panel, PanelHeader, ProjectDot, Progress, Stat } from "@/components/ui/misc";
 import { ButtonLink } from "@/components/ui/button";
 import { ArchiveButton } from "@/components/app/archive-button";
@@ -19,14 +20,15 @@ export default async function ClientPage({ params }: PageProps<"/app/[ws]/client
     try {
       const client = await getClient(tx, ctx, id);
       const stats = (await listClients(tx, ctx, { includeArchived: true })).find((c) => c.id === id)!;
-      return { ctx, client, stats, projects: await listProjects(tx, ctx, { clientId: id, includeArchived: true }) };
+      const decisions = can(ctx.role, "time.view_all") || ctx.role === "client_viewer" ? await recentDecisions(tx, ctx, id, 8) : [];
+      return { ctx, client, stats, decisions, projects: await listProjects(tx, ctx, { clientId: id, includeArchived: true }) };
     } catch (e) {
       if (e instanceof NotFoundError) return null;
       throw e;
     }
   });
   if (!data) notFound();
-  const { ctx, client, stats, projects } = data;
+  const { ctx, client, stats, projects, decisions } = data;
   const manage = can(ctx.role, "clients.manage");
   const showRates = can(ctx.role, "rates.view");
   const value = projects.reduce((s, p) => s + p.billable_amount_cents, 0);
@@ -69,6 +71,25 @@ export default async function ClientPage({ params }: PageProps<"/app/[ws]/client
         <Panel className="p-5">
           <p className="eyebrow mb-2">Internal notes</p>
           <p className="whitespace-pre-wrap text-sm text-muted">{client.notes}</p>
+        </Panel>
+      )}
+      {decisions.length > 0 && (
+        <Panel>
+          <PanelHeader title="Client sign-offs" description="Weeks this client approved or sent back from their portal." />
+          <ul className="divide-y divide-[var(--line)] border-t border-line">
+            {decisions.map((d) => (
+              <li key={d.week_start} className="flex flex-wrap items-start gap-3 px-5 py-3.5 text-sm">
+                <Badge tone={d.status === "approved" ? "accent" : "warning"}>{d.status === "approved" ? "Approved" : "Changes asked"}</Badge>
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium">Week of {dayLabel(d.week_start, { month: "short", day: "numeric", year: "numeric" })}</span>
+                  {d.note && <span className="mt-0.5 block whitespace-pre-wrap text-muted">{d.note}</span>}
+                </span>
+                <span className="text-xs text-subtle">
+                  {d.decided_by_name ?? "Client"}, {relative(d.decided_at)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </Panel>
       )}
       <Panel>

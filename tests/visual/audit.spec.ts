@@ -9,7 +9,7 @@
  * Run like the screenshots (see tests/visual/screenshots.spec.ts).
  */
 import { expect, test, type Page } from "@playwright/test";
-import { DEVICE_CODE, sampleOwner, seed, signUpAndCreateWorkspace } from "./seed";
+import { DEVICE_CODE, sampleOwner, seed, seedClientViewer, signUpAndCreateWorkspace } from "./seed";
 
 const owner = sampleOwner();
 
@@ -129,6 +129,28 @@ test("every page is free of layout glitches", async ({ page }) => {
       await page.goto(href);
       await page.waitForLoadState("networkidle");
       for (const p of await problems(page)) found.push(`[${size.name}] ${href.replace(slug, ":ws")}: ${p}`);
+    }
+  }
+
+  // The client portal, signed in as a client viewer.
+  const clientEmail = await seedClientViewer(slug);
+  await page.context().clearCookies();
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await page.goto("/login");
+  await page.getByLabel("Work email").fill(clientEmail);
+  await page.getByLabel("Password", { exact: true }).fill(owner.password);
+  await page.getByRole("button", { name: /sign in|log in/i }).click();
+  await page.waitForURL(new RegExp(`/app/${slug}`));
+  const portalPages = [`/app/${slug}`, `/app/${slug}/timesheets`, `/app/${slug}/timeline`, `/app/${slug}/projects`, `/app/${slug}/reports?range=last_30`];
+  for (const size of sizes) {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    for (const theme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      for (const path of portalPages) {
+        await page.goto(path);
+        await page.waitForLoadState("networkidle");
+        for (const p of await problems(page)) found.push(`[client ${size.name} ${theme}] ${path.replace(slug, ":ws")}: ${p}`);
+      }
     }
   }
 

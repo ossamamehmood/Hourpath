@@ -133,6 +133,7 @@ Start a timer, pick the client and project, and every hour lands in the right ti
 - Dashboard, timesheets with weekly submit and approve, and reports grouped by project, client, person, task, day or week.
 - CSV export that spreadsheet apps can't be tricked into running as formulas, plus a print-ready PDF.
 - Client share links with optional password, expiry date and one-click revoke.
+- Client portal for clients you invite: live hours, people, bills and budgets, a read-only timesheet, weekly sign-off, and comments on any 10-minute slot (including asking for time to be removed).
 
 **Team**
 - Seven roles, enforced on the server and again inside the database:
@@ -145,7 +146,7 @@ Start a timer, pick the client and project, and every hour lands in the right ti
 | Team lead | Sees the team's time, manages tasks, approves timesheets |
 | Employee | Tracks their own time on workspace projects |
 | Freelancer | Tracks time only on assigned projects. Rates hidden |
-| Client viewer | Read-only reports for one client |
+| Client viewer | Client portal for one client: hours, slots and bills, weekly sign-off and slot comments. Can't track or edit time |
 
 **Optional screenshots, activity and apps.** All off by default and switched on per workspace. In the browser, each person starts screen sharing themselves. The [desktop app](desktop/README.md) for Windows and Mac captures every screen at random times and can record activity levels (counts of keys and clicks, never which keys) and app names. Everyone sees what's recorded, can view their own screenshots, and can delete any 10-minute block if the workspace allows it. Captures are encrypted and deleted on a schedule. See [what it can and can't do](docs/SCREENSHOT_AND_MONITORING_LIMITATIONS.md).
 

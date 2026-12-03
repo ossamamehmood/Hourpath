@@ -12,7 +12,7 @@ HourPath is one web product at `https://hourpath.vercel.app`: the marketing site
 | Team lead | Sees team time, manages tasks, approves timesheets |
 | Employee | Tracks own time on workspace projects |
 | Freelancer | Tracks time only on assigned projects; never sees rates |
-| Client viewer | Read-only reports for one client |
+| Client viewer | Client portal for one client: hours, slots and bills, weekly sign-off and slot comments. Can't track or edit time |
 
 The full matrix is in `src/lib/roles.ts` and shown in the app on the Team page.
 
