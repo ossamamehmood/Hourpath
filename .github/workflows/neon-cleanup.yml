@@ -6,17 +6,18 @@ name: Clean up preview databases
 # the free plan allows 10 branches. Without cleanup, previews start failing
 # with "Resource provisioning failed".
 #
-# This deletes the copy as soon as its pull request closes, and once a day
-# sweeps any preview copy whose git branch no longer exists. It never touches
+# This deletes the copy as soon as its pull request closes, and sweeps any
+# preview copy whose git branch no longer exists when a branch is deleted and
+# once a day. (Dependabot branches don't get previews, see vercel.json.) It never touches
 # main or any branch that isn't named preview/...
 #
 # Needs the repository secret NEON_API_KEY (Neon → Account settings → API
 # keys). Without it, the workflow does nothing.
 on:
-  # pull_request_target so it also runs for Dependabot pull requests. Safe:
-  # it never checks out or runs code from the pull request.
-  pull_request_target:
+  pull_request:
     types: [closed]
+  # A deleted git branch: the sweep below removes its copy.
+  delete:
   schedule:
     - cron: "41 2 * * *"
   workflow_dispatch:
@@ -33,6 +34,8 @@ jobs:
     name: Delete preview database copies
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Pull requests from forks get no secrets; the daily sweep covers them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     env:
       NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
       NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID || 'rough-flower-89775296' }}
