@@ -105,7 +105,8 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
         <p className="eyebrow">{r.workspaceName} · {r.clientName ?? r.projectName}</p>
         <h1 className="mt-3 font-display text-[40px] font-semibold leading-[1.05] md:text-[52px]">{r.title}</h1>
         <p className="mt-3 text-sm text-muted">
-          {dayLabel(r.dateFrom, { month: "long", day: "numeric", year: "numeric" })} to {dayLabel(r.dateTo, { month: "long", day: "numeric", year: "numeric" })}
+          {r.allTime ? "All time, " : ""}
+          {dayLabel(r.dateFrom, { month: "long", day: "numeric", year: "numeric" })} to {r.allTime ? "today" : dayLabel(r.dateTo, { month: "long", day: "numeric", year: "numeric" })}
           {r.projectName && r.clientName ? ` · ${r.projectName}` : ""}
         </p>
         {r.projectDescription && <p className="mt-3 max-w-2xl text-sm">{r.projectDescription}</p>}

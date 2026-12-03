@@ -198,12 +198,14 @@ export async function seed(slug: string): Promise<string> {
                 ${sealForTest(img, `${ws.id}:${id}`)}, 'desktop', 0)`;
     }
 
-    // A client share link for Harbor & Pine, this month.
+    // A client share link for Harbor & Pine, this month (copyable).
+    const shareHash = createHash("sha256").update(SHARE_TOKEN).digest("hex");
     await sql`
       INSERT INTO share_links (workspace_id, title, token_hash, token_hint, client_id, date_from, date_to,
-                               show_members, show_descriptions, show_amounts, created_by, show_activity, show_apps, show_screenshots)
-      VALUES (${ws.id}, 'Harbor & Pine: progress report', ${createHash("sha256").update(SHARE_TOKEN).digest("hex")},
-              ${SHARE_TOKEN.slice(-4)}, ${clientIds[0]}, now()::date - 13, now()::date, true, true, true, ${ws.owner_id}, true, true, true)`;
+                               show_members, show_descriptions, show_amounts, created_by, show_activity, show_apps, show_screenshots, token_sealed)
+      VALUES (${ws.id}, 'Harbor & Pine: progress report', ${shareHash},
+              ${SHARE_TOKEN.slice(-4)}, ${clientIds[0]}, now()::date - 13, now()::date, true, true, true, ${ws.owner_id}, true, true, true,
+              ${sealForTest(Buffer.from(SHARE_TOKEN), `share:${ws.id}:${shareHash}`)})`;
 
     // Two signed-in desktop apps, and a pending browser-approval code.
     await sql`

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.4.0 (December 3, 2026)
+
+Client links you can copy any time, all-time reports, and longer-lived links.
+
+### Added
+
+- **All time** option for client links. The report covers every day with tracked time up to today, and keeps growing as new time is tracked, so one link stays current.
+- **Copy link** on every active client link, so you can copy the same address again whenever you need it. Links are stored encrypted (AES-256-GCM, the same vault as screenshots) and only people who manage client links can copy them. Links made before this release can't be shown again.
+- Change a link's expiry from **Edit**, including bringing an expired link back or making it never expire.
+
+### Changed
+
+- Long reports show the newest 2,000 entries instead of the oldest.
+
+### Fixed
+
+- In forms with two fields side by side, a field without a hint sat lower than its neighbour (Client next to Project in the client link form, Deadline next to the rate in the project form).
+
+### Database
+
+- Migration `0005_share_links.sql` (additive): `share_links.all_time` and `share_links.token_sealed`.
+
 ## 1.3.0 (December 3, 2026)
 
 Tighter share links, an update banner in the desktop app, and every security alert closed.
