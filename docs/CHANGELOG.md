@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.1.0 (December 3, 2026)
+
+### Added
+
+- **Install HourPath on your phone.** Add it to your home screen and it opens full screen like any other app, with no app store. Works on iPhone, iPad and Android, and on desktop Chrome and Edge.
+  - On Android and desktop, an "Install app" button (in your account menu and on the Download page). On iPhone, a one-time card shows the two taps, since Safari has no install button. Dismissed cards stay away for 30 days.
+  - Press and hold the icon for shortcuts to your Timer, Timesheet, Timeline and Invoices.
+  - A dot on the app icon while your timer runs, where the phone supports it.
+  - A branded offline page when the connection drops, which reloads itself when you're back, and a notice in the app while you're offline.
+  - Opens faster: versioned app files are kept on the device. Pages and your data are never stored on the device.
+  - Proper icons for Android's shaped icons and iPhone's home screen, and a dark status bar.
+- The Download page has an "On your phone" section with steps for iPhone and Android.
+
+### Fixed
+
+- The screenshot seed data left too little room for its running timer at some times of day, which failed the layout audit.
+
 ## 2.0.0 (December 3, 2026)
 
 ### Added

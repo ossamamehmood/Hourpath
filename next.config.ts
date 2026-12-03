@@ -70,6 +70,9 @@ const nextConfig: NextConfig = {
         source: "/app/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
+      // The service worker must always be fresh, so updates reach installed apps.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, max-age=0" }] },
+      { source: "/offline.html", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
     ];
   },
 };

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Apple, MonitorDown } from "lucide-react";
+import { Apple, MonitorDown, Smartphone } from "lucide-react";
+import { InstallPhoneButton } from "@/components/pwa/pwa";
 import { DESKTOP_CHECKSUMS_URL, DESKTOP_DIRECT_PATH, DESKTOP_MAC_PATH, DESKTOP_RELEASES_URL, DESKTOP_VERSION } from "@/lib/desktop";
 
 export const metadata = {
@@ -39,6 +40,17 @@ const MAC_STEPS: Step[] = [
     title: "Turn on Screen Recording if your workspace takes screenshots",
     body: "HourPath shows a button that opens the right setting: allow HourPath under Screen & System Audio Recording, then reopen the app. Key and mouse counts need no extra permission.",
   },
+];
+
+const IOS_STEPS: Step[] = [
+  { title: "Open HourPath in Safari", body: "Sign in as usual." },
+  { title: "Tap Share", body: "The square with an arrow, in Safari's toolbar." },
+  { title: "Add to Home Screen", body: "Then tap Add. HourPath appears next to your other apps." },
+];
+const ANDROID_STEPS: Step[] = [
+  { title: "Open HourPath in Chrome", body: "Sign in as usual." },
+  { title: "Tap Install app", body: "Chrome offers it at the bottom of the screen, or find it in the ⋮ menu." },
+  { title: "Open it from your home screen", body: "Press and hold the icon for quick shortcuts." },
 ];
 
 function Steps({ steps }: { steps: Step[] }) {
@@ -127,6 +139,29 @@ export default function DownloadPage() {
         <p className="mt-10 max-w-[60ch] text-[15px] leading-relaxed text-[var(--muted)]">
           You only install once. After that, open Settings in the app and click <strong className="font-medium text-[var(--fg)]">Check for updates</strong>: a newer version downloads, installs and reopens by itself. Every update is signed, and the app refuses one that isn&apos;t.
         </p>
+      </section>
+
+      <section aria-labelledby="phone" className="mt-28 grid gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+        <div>
+          <h2 id="phone" className="font-display text-[clamp(2rem,4vw,3rem)] font-[620] leading-[1] tracking-[-0.04em]">On your phone</h2>
+          <p className="mt-5 max-w-[40ch] leading-relaxed text-muted">
+            No app store needed. Add HourPath to your home screen and it opens full screen, like any other app, with shortcuts to your timer, timesheet, timeline and invoices when you press and hold the icon.
+          </p>
+          <InstallPhoneButton />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-[22px] border border-line bg-raised p-6">
+            <h3 className="mb-4 flex items-center gap-2 text-[15px] font-semibold"><Smartphone className="h-4 w-4" aria-hidden /> iPhone and iPad</h3>
+            <Steps steps={IOS_STEPS} />
+          </div>
+          <div className="rounded-[22px] border border-line bg-raised p-6">
+            <h3 className="mb-4 flex items-center gap-2 text-[15px] font-semibold"><Smartphone className="h-4 w-4" aria-hidden /> Android</h3>
+            <Steps steps={ANDROID_STEPS} />
+          </div>
+          <p className="text-[13px] leading-relaxed text-muted sm:col-span-2">
+            A timer started on your phone keeps running when you close the app, because it runs on HourPath, not on your phone. Screenshots and activity are recorded only by the desktop app.
+          </p>
+        </div>
       </section>
 
       <section aria-labelledby="records" className="mt-28 grid gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">

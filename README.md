@@ -133,6 +133,7 @@ Start a timer, pick the client and project, and every hour lands in the right ti
 - Dashboard, timesheets with weekly submit and approve, and reports grouped by project, client, person, task, day or week.
 - CSV export that spreadsheet apps can't be tricked into running as formulas, plus a print-ready PDF.
 - Client share links with optional password, expiry date and one-click revoke.
+- Install on your phone from the browser: home-screen icon, full screen, shortcuts to the timer and timesheet, offline page.
 - Invoices from tracked time: ready-to-bill list, editable drafts, numbering, tax and discount, PDF, paid and overdue tracking, and locked billed time.
 - Budget alerts at 80% and 100%, reminders for timers left running, and an optional automatic stop.
 - Email templates for every notification, plus a weekly client digest and Friday timesheet reminder (switch on with Resend).

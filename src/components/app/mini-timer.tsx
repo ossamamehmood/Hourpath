@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { ProjectDot } from "@/components/ui/misc";
 import { elapsed, useTick, useTimerController } from "./use-timer";
 import type { RunningDTO } from "./types";
+import { useAppBadge } from "@/components/pwa/pwa";
 
 /** Header pill: the running timer, visible on every page, in any workspace. */
 export function MiniTimer({ running, serverNow, currentSlug }: { running: RunningDTO | null; serverNow: number; currentSlug: string }) {
@@ -15,6 +16,8 @@ export function MiniTimer({ running, serverNow, currentSlug }: { running: Runnin
   const paused = Boolean(r?.pauseStartedAt);
   const pathname = usePathname();
   useTick(Boolean(r) && !paused);
+  // A dot on the installed app's icon while a timer runs.
+  useAppBadge(Boolean(r) && !paused);
   // The full timer is already on the Time page.
   if (!r || pathname === `/app/${r.workspaceSlug}/time`) return null;
   return (
