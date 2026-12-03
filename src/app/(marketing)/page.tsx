@@ -11,6 +11,47 @@ export const metadata = {
   alternates: { canonical: "/" },
 };
 
+const SITE = process.env.NEXT_PUBLIC_APP_URL ?? "https://hourpath.vercel.app";
+
+/**
+ * Structured data for search engines: the product, who makes it, and the film
+ * (so it can show as a video result with its poster). Keep "offers" in step
+ * with the FAQ's pricing answer.
+ */
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE}/#org`,
+      name: "HourPath",
+      url: SITE,
+      logo: `${SITE}/apple-icon.png`,
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "HourPath",
+      url: SITE,
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web, Windows, macOS",
+      description:
+        "Time tracking for agencies and studios. Start a timer, pick the client, and every hour lands in the right timesheet, budget and client report.",
+      publisher: { "@id": `${SITE}/#org` },
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free during early access" },
+    },
+    {
+      "@type": "VideoObject",
+      name: "HourPath: every hour has a path",
+      description: "A tracked hour goes from the timer to the budget to the client's report, in 54 seconds.",
+      thumbnailUrl: `${SITE}/film/hourpath-film-poster.jpg`,
+      contentUrl: `${SITE}/film/hourpath-film.mp4`,
+      uploadDate: "2026-12-03",
+      duration: "PT54S",
+      publisher: { "@id": `${SITE}/#org` },
+    },
+  ],
+};
+
 function Heading({ children, id }: { children: React.ReactNode; id?: string }) {
   return (
     <h2 id={id} className="max-w-[18ch] font-display text-[clamp(2.3rem,5vw,4.2rem)] font-[620] leading-[0.98] tracking-[-0.045em]">
@@ -69,6 +110,7 @@ const FAQ = [
 export default function HomePage() {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c") }} />
       <Route>
         <Hero />
 

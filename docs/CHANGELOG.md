@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.2 (December 3, 2026)
+
+### Added
+
+- Structured data on the homepage (schema.org Organization, SoftwareApplication and VideoObject), so search engines can show HourPath as an app and the film as a video result with its poster.
+
+### Changed
+
+- README screenshots refreshed to match the current app (report filters, phone layouts).
+
 ## 1.6.1 (December 3, 2026)
 
 ### Changed
