@@ -1,23 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-const PORT = Number(process.env.E2E_PORT ?? 3100);
-// The service worker skips localhost, so reach the same server under another name
-// that Chrome treats as secure.
-const HOST = `http://hp.test:${PORT}`;
+// Installability and the offline fallback. The app doesn't register its
+// service worker on localhost (so local development isn't affected); these
+// tests register the same /sw.js themselves, which localhost allows.
 
-test.use({
-  baseURL: process.env.E2E_BASE_URL ? undefined : HOST,
-  launchOptions: {
-    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
-    args: ["--host-resolver-rules=MAP hp.test 127.0.0.1", `--unsafely-treat-insecure-origin-as-secure=${HOST}`],
-  },
-});
-
-test.skip(Boolean(process.env.E2E_BASE_URL), "Runs against the local server only");
-
-test("installable: manifest, shortcuts and icons", async ({ playwright }) => {
-  // Plain HTTP checks go to the same server by its usual name.
-  const request = await playwright.request.newContext({ baseURL: `http://localhost:${PORT}` });
+test("installable: manifest, shortcuts and icons", async ({ request }) => {
   const res = await request.get("/manifest.webmanifest");
   expect(res.ok()).toBe(true);
   const m = await res.json();
@@ -29,29 +16,33 @@ test("installable: manifest, shortcuts and icons", async ({ playwright }) => {
   }
   const sw = await request.get("/sw.js");
   expect(sw.headers()["cache-control"]).toContain("no-cache");
-  await request.dispose();
 });
 
 test("shows the offline page when the network drops, and never caches pages", async ({ page, context }) => {
   await page.goto("/");
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    await navigator.serviceWorker.ready;
+  });
   // Let the worker take control of this page.
   await page.reload();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await page.goto("/download");
 
   const cached = await page.evaluate(async () => {
-    const keys = await caches.keys();
     const urls: string[] = [];
-    for (const k of keys) for (const r of await (await caches.open(k)).keys()) urls.push(new URL(r.url).pathname);
+    for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) urls.push(new URL(r.url).pathname);
     return urls;
   });
   expect(cached).toContain("/offline.html");
-  expect(cached.filter((u) => u.startsWith("/app") || u.startsWith("/api") || u === "/")).toEqual([]);
+  expect(cached.filter((u) => u.startsWith("/app") || u.startsWith("/api") || u === "/" || u === "/download")).toEqual([]);
 
   await context.setOffline(true);
   await page.goto("/download").catch(() => {});
   await expect(page.getByRole("heading", { name: "You're offline" })).toBeVisible();
+  // Back online, the offline page reloads itself into the real page.
   await context.setOffline(false);
+  await expect(page.getByRole("heading", { name: "You're offline" })).toBeHidden();
 });
 
 test("shortcuts ask you to sign in first", async ({ page }) => {
