@@ -329,7 +329,7 @@ describe("screen captures", () => {
     await expect(asUser(owner.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, img))).rejects.toThrow(/timer is running/);
     await asUser(owner.id, slug, (tx, ctx) => startTimer(tx, ctx, { clientRequestId: rid() }));
     const { id } = await asUser(owner.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, img));
-    await expect(asUser(owner.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, img))).rejects.toThrow(/Too soon/);
+    await expect(asUser(owner.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, img))).rejects.toThrow(/already has a capture/);
     const raw = await withSystem((tx) => tx.one<{ data: Uint8Array }>(`SELECT data FROM screenshots WHERE id = $1`, [id]));
     expect(Buffer.from(raw!.data).includes(Buffer.from("fake-jpeg"))).toBe(false); // encrypted at rest
     const back = await asUser(owner.id, slug, (tx, ctx) => readScreenshot(tx, ctx, id));

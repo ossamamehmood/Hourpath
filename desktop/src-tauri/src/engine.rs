@@ -14,7 +14,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::api::{Api, ApiError, Me, PollOutcome, Policy, Project};
 use crate::platform;
 use crate::store::{self, Flush, Queue, Settings};
-use crate::tracker::{first_gap_seconds, next_gap_seconds, slot_of, SlotAcc};
+use crate::tracker::{first_capture_at, next_capture_after, slot_of, SlotAcc};
 
 pub const TICK_SECS: u64 = 2;
 const REFRESH_SECS: i64 = 60;
@@ -59,6 +59,7 @@ struct Inner {
 #[serde(rename_all = "camelCase")]
 pub struct View {
     phase: &'static str,
+    platform: &'static str,
     version: String,
     server: String,
     user: Option<crate::api::User>,
@@ -138,6 +139,7 @@ impl Engine {
         };
         View {
             phase,
+            platform: crate::api::platform(),
             version: self.app.package_info().version.to_string(),
             server: self.api.base().to_string(),
             user: me.map(|m| m.user.clone()),
@@ -515,10 +517,13 @@ impl Engine {
 
                     if p.screenshots {
                         let mut rng = rand::thread_rng();
+                        let w = p.screenshot_interval_min.max(1) as i64 * 60_000;
+                        let now_ms = now.timestamp_millis();
+                        let at_ms = |ms: i64| DateTime::<Utc>::from_timestamp_millis(ms).unwrap_or(now);
                         match i.next_shot {
-                            None => i.next_shot = Some(now + chrono::Duration::seconds(first_gap_seconds(p.screenshot_interval_min, &mut rng))),
+                            None => i.next_shot = Some(at_ms(first_capture_at(now_ms, w, &mut rng))),
                             Some(t) if now >= t => {
-                                i.next_shot = Some(now + chrono::Duration::seconds(next_gap_seconds(p.screenshot_interval_min, &mut rng)));
+                                i.next_shot = Some(at_ms(next_capture_after(now_ms, w, &mut rng)));
                                 capture = Some((r.workspace_slug.clone(), p.clone()));
                             }
                             _ => {}

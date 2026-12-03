@@ -65,7 +65,7 @@ Rules the server enforces, whatever the app sends:
 
 - Activity and apps are stored only when the workspace turned them on, only for slots with tracked time, and only as counts. Window titles are dropped unless the workspace allows them. `activeSeconds` is capped at the slot's tracked seconds, and activity % is worked out on the server.
 - Sending a slot again replaces it, so an offline queue can retry safely. Slots must be on a 10-minute boundary, in the past and at most 7 days old. A deleted slot can't be sent back.
-- Screenshots: captures of the same screen must be at least half the workspace's interval apart (the app aims for one per interval at random times). Live uploads need a running, unpaused timer; uploads from the offline queue (`capturedAt` up to 24 hours ago) need an entry that covered that moment.
+- Screenshots: at most one capture per screen in each clock-aligned interval window (with a 10-minute interval: one in 9:00-9:10, one in 9:10-9:20). Apps pick a random moment inside each window. Live uploads need a running, unpaused timer; uploads from the offline queue (`capturedAt` up to 24 hours ago) need an entry that covered that moment.
 - 1,200 requests per hour per device.
 
 ## Errors

@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tx } from "../db";
 import { can } from "@/lib/roles";
-import { DURATION_SQL, assertCan, type WsCtx } from "./workspace";
+import { DURATION_SQL, ENTRY_AMOUNT_SQL, assertCan, type WsCtx } from "./workspace";
 
 export type ReportFilters = {
   from: string; // YYYY-MM-DD, inclusive, workspace time zone
@@ -77,23 +77,42 @@ export async function reportSummary(tx: Tx, ctx: WsCtx, f: ReportFilters, groupB
     `SELECT ${g.key} AS key, ${g.label} AS label, ${g.color ?? "NULL"} AS color,
             sum(${DURATION_SQL("e")})::float8 AS seconds,
             coalesce(sum(${DURATION_SQL("e")}) FILTER (WHERE e.billable), 0)::float8 AS billable_seconds,
-            coalesce(sum(${DURATION_SQL("e")} / 3600.0 * coalesce(e.rate_cents, 0)) FILTER (WHERE e.billable), 0)::float8 AS amount_cents,
+            coalesce(sum(${ENTRY_AMOUNT_SQL("e", "pr")}), 0)::float8 AS amount_cents,
             count(*)::int AS entries
        ${FROM} WHERE ${where}
       GROUP BY 1, 2, 3
       ORDER BY ${groupBy === "day" || groupBy === "week" ? "1" : "4 DESC"}`,
     params,
   );
-  if (!can(ctx.role, "rates.view")) rows.forEach((r) => (r.amount_cents = 0));
+  // Fixed-price projects count once, at their price, when they have billable
+  // time in the report. Shown on the project and client rows; for other
+  // groupings they're only in the total (and fixed_cents says how much).
+  const fixed = await tx.q<{ project_id: string; client_id: string | null; cents: number }>(
+    `SELECT pr.id AS project_id, pr.client_id, coalesce(pr.fixed_price_cents, 0)::float8 AS cents
+       FROM projects pr WHERE pr.billing_type = 'fixed' AND pr.id IN (SELECT DISTINCT e.project_id ${FROM} WHERE ${where} AND e.billable)`,
+    params,
+  );
+  const fixedCents = fixed.reduce((n, f) => n + f.cents, 0);
+  if (groupBy === "project" || groupBy === "client") {
+    for (const f of fixed) {
+      const key = groupBy === "project" ? f.project_id : (f.client_id ?? "none");
+      const row = rows.find((r) => r.key === key);
+      if (row) row.amount_cents += f.cents;
+    }
+  }
+  const showMoney = can(ctx.role, "rates.view");
+  if (!showMoney) rows.forEach((r) => (r.amount_cents = 0));
   const totals = rows.reduce(
     (a, r) => ({
       seconds: a.seconds + r.seconds,
       billable_seconds: a.billable_seconds + r.billable_seconds,
       amount_cents: a.amount_cents + r.amount_cents,
       entries: a.entries + r.entries,
+      fixed_cents: a.fixed_cents,
     }),
-    { seconds: 0, billable_seconds: 0, amount_cents: 0, entries: 0 },
+    { seconds: 0, billable_seconds: 0, amount_cents: 0, entries: 0, fixed_cents: showMoney ? fixedCents : 0 },
   );
+  if (showMoney && groupBy !== "project" && groupBy !== "client") totals.amount_cents += fixedCents;
   return { rows, totals };
 }
 
@@ -118,7 +137,7 @@ export async function reportEntries(tx: Tx, ctx: WsCtx, f: ReportFilters, limit 
     `SELECT e.id, to_char((e.started_at AT TIME ZONE w.timezone)::date, 'YYYY-MM-DD') AS day, e.started_at, e.ended_at,
             u.name AS user_name, c.name AS client_name, pr.name AS project_name, t.name AS task_name, e.description, e.billable,
             ${DURATION_SQL("e")}::float8 AS seconds,
-            CASE WHEN e.billable THEN ${DURATION_SQL("e")} / 3600.0 * coalesce(e.rate_cents, 0) ELSE 0 END::float8 AS amount_cents
+            ${ENTRY_AMOUNT_SQL("e", "pr")}::float8 AS amount_cents
        ${FROM} WHERE ${where}
       ORDER BY e.started_at
       LIMIT ${Math.min(Math.max(1, limit), 20000)}`,
@@ -217,7 +236,8 @@ export async function dashboard(tx: Tx, ctx: WsCtx) {
   }>(
     `SELECT p.id, p.name, p.color, c.name AS client_name, p.budget_minutes, p.budget_cents, to_char(p.deadline,'YYYY-MM-DD') AS deadline,
             coalesce(sum(${DURATION_SQL("e")}), 0)::float8 AS tracked_seconds,
-            coalesce(sum(${DURATION_SQL("e")} / 3600.0 * coalesce(e.rate_cents,0)) FILTER (WHERE e.billable), 0)::float8 AS amount_cents,
+            (CASE WHEN p.billing_type = 'fixed' THEN coalesce(p.fixed_price_cents, 0)
+                  ELSE coalesce(sum(${ENTRY_AMOUNT_SQL("e", "p")}), 0) END)::float8 AS amount_cents,
             coalesce(sum(${DURATION_SQL("e")}) FILTER (WHERE e.started_at > now() - interval '7 days'), 0)::float8 AS week_seconds
        FROM projects p LEFT JOIN clients c ON c.id = p.client_id
        LEFT JOIN time_entries e ON e.project_id = p.id AND e.deleted_at IS NULL AND ($2::uuid IS NULL OR e.user_id = $2)

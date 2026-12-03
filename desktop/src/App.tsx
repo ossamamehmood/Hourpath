@@ -221,10 +221,25 @@ function Privacy({ view }: { view: View }) {
         </p>
       </div>
       <Recording policy={view.recording} />
+      {view.platform === "macos" && view.recording?.screenshots && <MacScreenNote />}
       <p className="muted small">
         Activity is a count of key presses and mouse clicks, never which keys. You can delete any 10-minute block in your Timeline on the website, if your workspace allows it.
       </p>
       <button className="btn primary lg block" onClick={() => void ipc.ackPrivacy()}>Got it</button>
+    </div>
+  );
+}
+
+/** macOS asks once for Screen Recording before screenshots (and window titles) work. */
+function MacScreenNote() {
+  return (
+    <div className="alert info" style={{ display: "grid", gap: 8 }}>
+      <span>
+        Your workspace takes screenshots. On a Mac, allow <strong>HourPath</strong> under Screen &amp; System Audio Recording, then quit and reopen HourPath.
+      </span>
+      <button className="btn secondary" style={{ height: 34, justifySelf: "start" }} onClick={() => void ipc.openScreenSettings()}>
+        Open Screen Recording settings
+      </button>
     </div>
   );
 }
@@ -380,6 +395,7 @@ function Main({ view, onSettings }: { view: View; onSettings: () => void }) {
         </section>
 
         <Recording policy={view.recording} lastShot={running ? view.lastShot : null} />
+        {view.platform === "macos" && view.recording?.screenshots && running && !view.lastShot && <MacScreenNote />}
 
         {(view.pendingShots > 0 || !view.online) && (
           <p className="muted small" style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -451,9 +467,11 @@ function Settings({ view, onClose }: { view: View; onClose: () => void }) {
         </div>
         <label className="switch">
           <span>
-            Start with Windows
+            {view.platform === "macos" ? "Open at login" : "Start with Windows"}
             <br />
-            <span className="muted small">Opens quietly in the tray when you sign in to Windows.</span>
+            <span className="muted small">
+              {view.platform === "macos" ? "Opens quietly in the menu bar when you log in to your Mac." : "Opens quietly in the tray when you sign in to Windows."}
+            </span>
           </span>
           <input
             type="checkbox"
@@ -496,7 +514,7 @@ function Settings({ view, onClose }: { view: View; onClose: () => void }) {
         <div className="divider" />
         <div style={{ display: "grid", gap: 10 }}>
           <p className="small muted">
-            Signed in as <span style={{ color: "var(--fg)" }}>{view.user?.email}</span>. Closing this window keeps HourPath in the tray. Quitting from the tray doesn&apos;t stop your timer, so stop it first.
+            Signed in as <span style={{ color: "var(--fg)" }}>{view.user?.email}</span>. Closing this window keeps HourPath running {view.platform === "macos" ? "in the menu bar" : "in the tray"}. Quitting it doesn&apos;t stop your timer, so stop it first.
           </p>
           {out.error && <Alert>{out.error}</Alert>}
           <button className="btn danger block" disabled={out.busy} onClick={() => void out.run(() => ipc.logout())}>

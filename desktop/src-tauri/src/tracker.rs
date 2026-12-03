@@ -80,20 +80,36 @@ impl SlotAcc {
     }
 }
 
-/// Screenshot timing: random, but averaging one per interval. Gaps are drawn
-/// from 60–140% of the interval, which never breaks the server's rule of at
-/// least half an interval between captures of the same screen.
-pub fn next_gap_seconds(interval_min: u32, rng: &mut impl Rng) -> i64 {
-    let base = (interval_min.max(1) as f64) * 60.0;
-    let lo = (base * 0.6).max(45.0);
-    let hi = (base * 1.4).max(lo + 1.0);
-    rng.gen_range(lo..hi).round() as i64
+/// Screenshot timing: one capture in every clock-aligned interval window
+/// (with 10 minutes: 9:00-9:10, 9:10-9:20, ...), at a random moment at least
+/// 20 seconds clear of both edges. The server accepts one per screen per
+/// window, and every 10-minute block in the Timeline gets its screenshot.
+pub fn pick_in_window(from_ms: i64, window_ms: i64, r: f64) -> i64 {
+    let margin = 20_000.min(window_ms / 4);
+    let start = from_ms.div_euclid(window_ms) * window_ms;
+    let lo = (start + margin).max(from_ms + 2_000);
+    let hi = start + window_ms - margin;
+    if lo < hi {
+        return lo + ((hi - lo) as f64 * r) as i64;
+    }
+    let next = start + window_ms;
+    next + margin + ((window_ms - 2 * margin) as f64 * r) as i64
 }
 
-/// The first capture after the timer starts comes sooner, so a short task still gets one.
-pub fn first_gap_seconds(interval_min: u32, rng: &mut impl Rng) -> i64 {
-    let base = (interval_min.max(1) as f64) * 60.0;
-    rng.gen_range(20.0..(base * 0.5).max(21.0)).round() as i64
+/// The first capture after the timer starts: a few seconds in, so the
+/// current block is covered (unless the window is about to end).
+pub fn first_capture_at(now_ms: i64, window_ms: i64, rng: &mut impl Rng) -> i64 {
+    let end = now_ms.div_euclid(window_ms) * window_ms + window_ms;
+    if end - now_ms > 23_000 {
+        now_ms + 3_000
+    } else {
+        pick_in_window(end, window_ms, rng.gen())
+    }
+}
+
+/// After a capture, a random moment in the next window.
+pub fn next_capture_after(prev_ms: i64, window_ms: i64, rng: &mut impl Rng) -> i64 {
+    pick_in_window(prev_ms.div_euclid(window_ms) * window_ms + window_ms, window_ms, rng.gen())
 }
 
 #[cfg(test)]
@@ -135,17 +151,25 @@ mod tests {
     }
 
     #[test]
-    fn screenshot_gaps_average_the_interval_and_respect_the_server_minimum() {
+    fn one_capture_in_every_window() {
         let mut rng = rand::rngs::StdRng::seed_from_u64(7);
-        for interval in [1u32, 5, 10, 30] {
-            let gaps: Vec<i64> = (0..2000).map(|_| next_gap_seconds(interval, &mut rng)).collect();
-            let min = (interval as i64 * 60) / 2;
-            assert!(gaps.iter().all(|g| *g >= min.max(45)), "interval {interval}");
-            let mean = gaps.iter().sum::<i64>() as f64 / gaps.len() as f64;
-            let target = (interval as f64 * 60.0).max(45.0);
-            assert!((mean - target).abs() / target < 0.1, "interval {interval}: mean {mean}");
+        for interval in [1i64, 5, 10, 30] {
+            let w = interval * 60_000;
+            let start = Utc.with_ymd_and_hms(2026, 12, 2, 23, 5, 17).unwrap().timestamp_millis();
+            let mut t = first_capture_at(start, w, &mut rng);
+            assert_eq!(t, start + 3_000, "first capture comes soon after start");
+            for _ in 0..500 {
+                let next = next_capture_after(t, w, &mut rng);
+                // Exactly the next window, never skipping one, never two in one.
+                assert_eq!(next.div_euclid(w), t.div_euclid(w) + 1, "interval {interval}");
+                let off = next.rem_euclid(w);
+                assert!(off >= 20_000.min(w / 4) && off <= w - 20_000.min(w / 4));
+                t = next;
+            }
         }
-        let f = first_gap_seconds(10, &mut rng);
-        assert!((20..=300).contains(&f));
+        // Started 10 seconds before a window ends: the first capture moves to the next window.
+        let late = Utc.with_ymd_and_hms(2026, 12, 2, 23, 19, 50).unwrap().timestamp_millis();
+        let f = first_capture_at(late, 600_000, &mut rng);
+        assert_eq!(f.div_euclid(600_000), late.div_euclid(600_000) + 1);
     }
 }

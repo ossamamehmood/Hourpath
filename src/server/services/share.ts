@@ -3,7 +3,7 @@ import type { Tx } from "../db";
 import { hashPassword, randomToken, sha256, verifyPassword } from "../crypto";
 import { NotFoundError, UserError } from "../errors";
 import { open as unseal } from "../vault";
-import { assertCan, DURATION_SQL, type WsCtx } from "./workspace";
+import { assertCan, DURATION_SQL, ENTRY_AMOUNT_SQL, type WsCtx } from "./workspace";
 import { audit } from "./audit";
 
 export type ShareLinkRow = {
@@ -27,7 +27,10 @@ export type ShareLinkRow = {
   revoked_at: Date | null;
   created_at: Date;
   created_by_name: string;
+  /** Unique visitors. */
   views: number;
+  /** Every time the page was opened. */
+  opens: number;
   last_viewed_at: Date | null;
 };
 
@@ -39,7 +42,10 @@ export async function listShareLinks(tx: Tx, ctx: WsCtx) {
             s.show_members, s.show_descriptions, s.show_amounts, s.show_screenshots, s.show_activity, s.show_apps,
             (s.password_hash IS NOT NULL) AS has_password,
             s.expires_at, s.revoked_at, s.created_at, u.name AS created_by_name,
-            (SELECT count(*)::int FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS views,
+            -- Unique visitors: one per browser and network (hashed), however often they reload.
+            (SELECT count(DISTINCT coalesce(a.ip_hash, '') || '|' || coalesce(a.user_agent, ''))::int
+               FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS views,
+            (SELECT count(*)::int FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS opens,
             (SELECT max(accessed_at) FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS last_viewed_at
        FROM share_links s LEFT JOIN clients c ON c.id = s.client_id LEFT JOIN projects p ON p.id = s.project_id
        JOIN users u ON u.id = s.created_by
@@ -460,9 +466,16 @@ export async function openPublicReport(
 
   const totals = await tx.one<PublicReport["totals"]>(
     `SELECT coalesce(sum(${d}),0)::float8 AS seconds, coalesce(sum(${d}) FILTER (WHERE e.billable),0)::float8 AS billable_seconds,
-            coalesce(sum(${d}/3600.0*coalesce(e.rate_cents,0)) FILTER (WHERE e.billable),0)::float8 AS amount_cents ${base}`,
+            coalesce(sum(${ENTRY_AMOUNT_SQL("e", "p")}),0)::float8 AS amount_cents ${base}`,
     params,
   );
+  // Fixed-price projects in this report count once, at their price.
+  const fixed = await tx.one<{ cents: number }>(
+    `SELECT coalesce(sum(fixed_price_cents), 0)::float8 AS cents FROM projects
+      WHERE billing_type = 'fixed' AND id IN (SELECT DISTINCT e.project_id ${base} AND e.billable)`,
+    params,
+  );
+  totals!.amount_cents += fixed?.cents ?? 0;
   const byDay = await tx.q<PublicReport["byDay"][number]>(
     `SELECT to_char((e.started_at AT TIME ZONE w.timezone)::date,'YYYY-MM-DD') AS day, sum(${d})::float8 AS seconds,
             coalesce(sum(${d}) FILTER (WHERE e.billable),0)::float8 AS billable_seconds ${base} GROUP BY 1 ORDER BY 1`,

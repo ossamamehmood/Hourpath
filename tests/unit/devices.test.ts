@@ -188,7 +188,7 @@ describe("desktop screenshots", () => {
     await asUser(u.id, slug, (tx, ctx) => startTimer(tx, ctx, { clientRequestId: rid() }));
     await asUser(u.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, { ...img, screenIndex: 0 }));
     await asUser(u.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, { ...img, screenIndex: 1 }));
-    await expect(asUser(u.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, { ...img, screenIndex: 1 }))).rejects.toThrow(/Too soon/);
+    await expect(asUser(u.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, { ...img, screenIndex: 1 }))).rejects.toThrow(/already has a capture/);
     const rows = await withSystem((tx) => tx.q<{ source: string; screen_index: number }>(`SELECT source, screen_index FROM screenshots WHERE user_id = $1 ORDER BY screen_index`, [u.id]));
     expect(rows).toEqual([{ source: "desktop", screen_index: 0 }, { source: "desktop", screen_index: 1 }]);
   });

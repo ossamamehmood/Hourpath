@@ -15,6 +15,8 @@ export type ProjectFormValue = {
   color?: string;
   billable?: boolean;
   rateCents?: number | null;
+  billingType?: "hourly" | "fixed";
+  fixedPriceCents?: number | null;
   budgetMinutes?: number | null;
   budgetCents?: number | null;
   deadline?: string | null;
@@ -42,11 +44,13 @@ export function ProjectForm({
   const [color, setColor] = useState(value.color ?? "signal");
   const [budget, setBudget] = useState<"none" | "hours" | "money">(value.budgetMinutes ? "hours" : value.budgetCents ? "money" : "none");
   const [visibility, setVisibility] = useState(value.visibility ?? "workspace");
+  const [billing, setBilling] = useState<"hourly" | "fixed">(value.billingType ?? "hourly");
   return (
     <ActionForm action={saveProjectAction.bind(null, slug)} onSuccess={(s) => onDone?.(s.data?.id as string | undefined)}>
       <input type="hidden" name="id" value={value.id ?? ""} />
       <input type="hidden" name="color" value={color} />
       <input type="hidden" name="budgetType" value={budget} />
+      <input type="hidden" name="billingType" value={billing} />
       <input type="hidden" name="membersSubmitted" value="1" />
       <Field label="Project name" name="name">
         {(p) => <Input {...p} name="name" defaultValue={value.name} required maxLength={120} autoFocus />}
@@ -86,14 +90,40 @@ export function ProjectForm({
       </Field>
       <Switch name="billable" defaultChecked={value.billable ?? true} label="Billable by default" hint="New time on this project starts as billable. People can change it per entry." />
       {showRates && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={`Hourly rate (${currency})`} name="rate" optional hint="Overrides personal and workspace rates.">
-            {(p) => <Input {...p} name="rate" inputMode="decimal" defaultValue={value.rateCents != null ? (value.rateCents / 100).toString() : ""} placeholder="e.g. 85" />}
-          </Field>
-          <Field label="Deadline" name="deadline" optional>
-            {(p) => <Input {...p} type="date" name="deadline" defaultValue={value.deadline ?? ""} />}
-          </Field>
-        </div>
+        <fieldset className="grid gap-3">
+          <legend className="mb-1.5 text-[13px] font-medium">How this project is billed</legend>
+          <div className="inline-flex w-fit rounded-[10px] border border-line bg-sunken p-0.5 text-sm" role="radiogroup" aria-label="How this project is billed">
+            {(["hourly", "fixed"] as const).map((b) => (
+              <button
+                key={b}
+                type="button"
+                role="radio"
+                aria-checked={billing === b}
+                onClick={() => setBilling(b)}
+                className={cn("rounded-[8px] px-3 py-1.5 transition", billing === b ? "bg-raised font-medium text-fg shadow-1" : "text-muted hover:text-fg")}
+              >
+                {b === "hourly" ? "Hourly rate" : "Fixed price"}
+              </button>
+            ))}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {billing === "hourly" ? (
+              <Field label={`Hourly rate (${currency})`} name="rate" optional hint="Overrides personal and workspace rates. Use 0 to bill nothing.">
+                {(p) => <Input {...p} name="rate" inputMode="decimal" defaultValue={value.rateCents != null ? (value.rateCents / 100).toString() : ""} placeholder="e.g. 85" />}
+              </Field>
+            ) : (
+              <Field label={`Fixed price (${currency})`} name="fixedPrice" hint="The agreed price for the whole project. Reports and client links show this amount, whatever the hours.">
+                {(p) => <Input {...p} name="fixedPrice" inputMode="decimal" required defaultValue={value.fixedPriceCents != null ? (value.fixedPriceCents / 100).toString() : ""} placeholder="e.g. 2500" />}
+              </Field>
+            )}
+            <Field label="Deadline" name="deadline" optional>
+              {(p) => <Input {...p} type="date" name="deadline" defaultValue={value.deadline ?? ""} />}
+            </Field>
+          </div>
+          {billing === "hourly" && value.id && (
+            <Checkbox name="applyRateToPast" defaultChecked label="Also use this rate for time already tracked on this project" hint="Updates the amounts in reports and client links. Leave it off to keep past amounts as they are." />
+          )}
+        </fieldset>
       )}
       {!showRates && <input type="hidden" name="deadline" value={value.deadline ?? ""} />}
       <fieldset className="grid gap-2">

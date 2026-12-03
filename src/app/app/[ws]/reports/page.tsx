@@ -452,6 +452,7 @@ export default async function ReportsPage({
                 ? new Date(l.revoked_at).toISOString()
                 : null,
               views: l.views,
+              opens: l.opens,
               lastViewedAt: l.last_viewed_at
                 ? new Date(l.last_viewed_at).toISOString()
                 : null,

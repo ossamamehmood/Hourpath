@@ -131,6 +131,12 @@ fn open_web(e: E, path: String) {
     let _ = e.app.opener().open_url(format!("{}{}", e.api.base(), path), None::<&str>);
 }
 
+/// macOS: screenshots and window titles need the Screen Recording permission.
+#[tauri::command]
+fn open_screen_settings(e: E) {
+    let _ = e.app.opener().open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture", None::<&str>);
+}
+
 #[tauri::command]
 fn open_releases(e: E) {
     let _ = e.app.opener().open_url(RELEASES_PAGE, None::<&str>);
@@ -286,12 +292,22 @@ pub fn run() {
             dismiss_notice,
             open_web,
             open_releases,
+            open_screen_settings,
             get_autostart,
             set_autostart,
             check_update,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running HourPath");
+        .build(tauri::generate_context!())
+        .expect("error while building HourPath")
+        .run(|_app, _event| {
+            // macOS: clicking the Dock icon brings the window back.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                if let Some(e) = _app.try_state::<Arc<Engine>>() {
+                    e.show_window();
+                }
+            }
+        });
 }
 
 #[cfg(test)]

@@ -539,6 +539,13 @@ export const DURATION_SQL = (a: string) =>
   `greatest(0, extract(epoch FROM (coalesce(${a}.ended_at, now()) - ${a}.started_at)) - ${a}.paused_seconds
      - CASE WHEN ${a}.pause_started_at IS NOT NULL THEN extract(epoch FROM (now() - ${a}.pause_started_at)) ELSE 0 END)`;
 
+/**
+ * Money for one entry: billable time x its rate, but only on hourly projects.
+ * Fixed-price projects are counted once, as their price (see fixedPriceSql).
+ */
+export const ENTRY_AMOUNT_SQL = (e = "e", p = "p") =>
+  `(CASE WHEN ${e}.billable AND coalesce(${p}.billing_type, 'hourly') = 'hourly' THEN ${DURATION_SQL(e)} / 3600.0 * coalesce(${e}.rate_cents, 0) ELSE 0 END)`;
+
 export type ProjectRow = {
   id: string;
   name: string;
@@ -546,6 +553,8 @@ export type ProjectRow = {
   color: string;
   billable: boolean;
   rate_cents: number | null;
+  billing_type: "hourly" | "fixed";
+  fixed_price_cents: number | null;
   budget_minutes: number | null;
   budget_cents: number | null;
   deadline: string | null;
@@ -569,17 +578,17 @@ function projectAccessSql(ctx: WsCtx, alias = "p") {
 
 export async function listProjects(tx: Tx, ctx: WsCtx, opts: { includeArchived?: boolean; clientId?: string } = {}) {
   const rows = await tx.q<ProjectRow>(
-    `SELECT p.id, p.name, p.description, p.color, p.billable, p.rate_cents, p.budget_minutes, p.budget_cents,
+    `SELECT p.id, p.name, p.description, p.color, p.billable, p.rate_cents, p.billing_type, p.fixed_price_cents, p.budget_minutes, p.budget_cents,
             to_char(p.deadline, 'YYYY-MM-DD') AS deadline, p.visibility, p.archived_at, p.client_id, c.name AS client_name,
             coalesce(t.tracked, 0)::float8 AS tracked_seconds, coalesce(t.billable, 0)::float8 AS billable_seconds,
-            coalesce(t.amount, 0)::float8 AS billable_amount_cents,
+            (CASE WHEN p.billing_type = 'fixed' THEN coalesce(p.fixed_price_cents, 0) ELSE coalesce(t.amount, 0) END)::float8 AS billable_amount_cents,
             (SELECT count(*)::int FROM project_members pm WHERE pm.project_id = p.id) AS member_count
        FROM projects p
        LEFT JOIN clients c ON c.id = p.client_id
        LEFT JOIN LATERAL (
          SELECT sum(${DURATION_SQL("e")}) AS tracked,
                 sum(${DURATION_SQL("e")}) FILTER (WHERE e.billable) AS billable,
-                sum(${DURATION_SQL("e")} / 3600.0 * coalesce(e.rate_cents, 0)) FILTER (WHERE e.billable) AS amount
+                sum(${ENTRY_AMOUNT_SQL("e", "p")}) AS amount
            FROM time_entries e WHERE e.project_id = p.id AND e.deleted_at IS NULL
        ) t ON true
       WHERE p.workspace_id = $1 AND ($2::boolean OR p.archived_at IS NULL)
@@ -590,6 +599,7 @@ export async function listProjects(tx: Tx, ctx: WsCtx, opts: { includeArchived?:
   if (!can(ctx.role, "rates.view")) {
     rows.forEach((r) => {
       r.rate_cents = null;
+      r.fixed_price_cents = null;
       r.budget_cents = null;
       r.billable_amount_cents = 0;
     });
@@ -636,6 +646,10 @@ export async function saveProject(
     color: string;
     billable: boolean;
     rateCents: number | null;
+    billingType?: "hourly" | "fixed";
+    fixedPriceCents?: number | null;
+    /** Hourly projects: also re-rate time already tracked on this project. */
+    applyRateToPast?: boolean;
     budgetMinutes: number | null;
     budgetCents: number | null;
     deadline: string | null;
@@ -644,6 +658,8 @@ export async function saveProject(
   },
 ) {
   assertCan(ctx, "projects.manage");
+  const billingType = input.billingType ?? "hourly";
+  if (billingType === "fixed" && input.fixedPriceCents == null) throw new UserError("Enter the fixed price for this project.", "fixedPrice");
   if (input.clientId) {
     const c = await tx.one(`SELECT 1 FROM clients WHERE id = $1 AND workspace_id = $2`, [input.clientId, ctx.workspace.id]);
     if (!c) throw new NotFoundError("Client");
@@ -660,25 +676,40 @@ export async function saveProject(
     input.budgetCents,
     input.deadline,
     input.visibility,
+    billingType,
+    billingType === "fixed" ? input.fixedPriceCents : null,
   ];
   let id = input.id;
   if (id) {
     const r = await tx.q(
       `UPDATE projects SET name=$2, description=$3, client_id=$4, color=$5, billable=$6, rate_cents=$7, budget_minutes=$8,
-              budget_cents=$9, deadline=$10, visibility=$11, updated_at=now()
-        WHERE id=$12 AND workspace_id=$1 RETURNING id`,
+              budget_cents=$9, deadline=$10, visibility=$11, billing_type=$12, fixed_price_cents=$13, updated_at=now()
+        WHERE id=$14 AND workspace_id=$1 RETURNING id`,
       [...params, id],
     );
     if (!r.length) throw new NotFoundError("Project");
     await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "project.updated", targetType: "project", targetId: id });
   } else {
     const p = await tx.one<{ id: string }>(
-      `INSERT INTO projects (workspace_id, name, description, client_id, color, billable, rate_cents, budget_minutes, budget_cents, deadline, visibility)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+      `INSERT INTO projects (workspace_id, name, description, client_id, color, billable, rate_cents, budget_minutes, budget_cents, deadline, visibility,
+                             billing_type, fixed_price_cents)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
       params,
     );
     id = p!.id;
     await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "project.created", targetType: "project", targetId: id });
+  }
+  // Re-rate past time on an hourly project: the project's rate, or else each
+  // person's rate, or else the workspace default (the same order as new time).
+  if (input.id && billingType === "hourly" && input.applyRateToPast) {
+    const n = await tx.q(
+      `UPDATE time_entries e SET rate_cents = coalesce($3::integer,
+              (SELECT m.rate_cents FROM memberships m WHERE m.workspace_id = e.workspace_id AND m.user_id = e.user_id),
+              (SELECT w.default_rate_cents FROM workspaces w WHERE w.id = e.workspace_id)), updated_at = now()
+        WHERE e.project_id = $1 AND e.workspace_id = $2 AND e.deleted_at IS NULL RETURNING e.id`,
+      [id, ctx.workspace.id, input.rateCents],
+    );
+    if (n.length) await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "project.rate_applied", targetType: "project", targetId: id, metadata: { entries: n.length, rate_cents: input.rateCents } });
   }
   if (input.memberIds) {
     const valid = await tx.q<{ user_id: string }>(

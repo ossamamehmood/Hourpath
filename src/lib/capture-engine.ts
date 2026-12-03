@@ -153,14 +153,19 @@ export class CaptureEngine {
     return this.ended || this.track.readyState === "ended";
   }
 
-  /** Calls onTick every intervalMs from a worker, so background tabs keep the pace. */
-  schedule(intervalMs: number, onTick: () => void, firstAfterMs = 3000) {
+  /**
+   * Calls onTick a few seconds after sharing starts (so the current window is
+   * covered), then once in every following clock-aligned interval window
+   * (9:10-9:20, 9:20-9:30, ...) at a random moment. Runs in a worker so
+   * background tabs keep the pace. Matches the server's one-per-window rule.
+   */
+  schedule(intervalMs: number, onTick: () => void) {
     this.unschedule();
-    const src = `let t;onmessage=e=>{clearTimeout(t);clearInterval(t);if(e.data.stop)return;setTimeout(()=>postMessage(0),e.data.first);t=setInterval(()=>postMessage(0),e.data.every)}`;
+    const src = `const pick=(${pickInWindow.toString()});let t;onmessage=e=>{clearTimeout(t);if(e.data.stop)return;const w=e.data.window;const run=(at)=>{t=setTimeout(()=>{postMessage(0);run(pick(Math.floor(at/w)*w+w,w,Math.random()))},Math.max(0,at-Date.now()))};const now=Date.now(),end=Math.floor(now/w)*w+w;run(end-now>23000?now+3000:pick(end,w,Math.random()))}`;
     this.workerUrl = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
     this.worker = new Worker(this.workerUrl);
     this.worker.onmessage = () => onTick();
-    this.worker.postMessage({ first: firstAfterMs, every: intervalMs });
+    this.worker.postMessage({ window: intervalMs });
   }
 
   unschedule() {
@@ -246,3 +251,19 @@ export class CaptureEngine {
     return typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia) && !/Android|iPhone|iPad/i.test(navigator.userAgent);
   }
 }
+
+/**
+ * A random moment inside the interval window that contains `from`, at least
+ * 20 seconds clear of both edges (so clock differences with the server don't
+ * push it into the next window). If there isn't room left in this window, the
+ * next one. Self-contained: it also runs inside the capture worker.
+ */
+export const pickInWindow = (from: number, windowMs: number, r: number): number => {
+  const margin = Math.min(20000, windowMs / 4);
+  const start = Math.floor(from / windowMs) * windowMs;
+  const lo = Math.max(start + margin, from + 2000);
+  const hi = start + windowMs - margin;
+  if (lo < hi) return lo + r * (hi - lo);
+  const next = start + windowMs;
+  return next + margin + r * (windowMs - 2 * margin);
+};

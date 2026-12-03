@@ -31,6 +31,7 @@ export type AuditAction =
   | "client.restored"
   | "project.created"
   | "project.updated"
+  | "project.rate_applied"
   | "project.archived"
   | "project.restored"
   | "time.edited_for_other"
