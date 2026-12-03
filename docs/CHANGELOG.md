@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1 (December 3, 2026)
+
+### Changed
+
+- The homepage film has one control instead of the browser's full video bar: a small play / pause button in the corner that fades away while the film plays and comes back when you move the mouse. Clicking the picture also plays and pauses, and the button offers a replay at the end.
+
 ## 1.6.0 (December 3, 2026)
 
 The HourPath film.
