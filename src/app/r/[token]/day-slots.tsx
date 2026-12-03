@@ -109,7 +109,7 @@ export function DaySlots({ token, slots, timeZone, showActivity, showScreenshots
         </section>
       ))}
 
-      <Dialog open={Boolean(viewing)} onClose={() => setViewing(null)} title={viewing?.cell.range ?? ""} description={viewing ? [viewing.cell.project, viewing.cell.member].filter(Boolean).join(" · ") || undefined : undefined} size="lg">
+      <Dialog open={Boolean(viewing)} onClose={() => setViewing(null)} title={viewing?.cell.range ?? ""} description={viewing ? [viewing.cell.project, viewing.cell.member].filter(Boolean).join(", ") || undefined : undefined} size="lg">
         {viewing && shot && (
           <div className="grid gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- private, link-checked image */}

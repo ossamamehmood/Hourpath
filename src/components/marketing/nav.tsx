@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
+import { ThemeSwitch } from "@/components/theme";
 import { cn } from "@/lib/cn";
 
 const LINKS = [
@@ -41,6 +42,7 @@ export function MarketingNav({ signedIn }: { signedIn: boolean }) {
           ))}
         </ul>
         <div className="ml-auto flex items-center gap-2">
+          <ThemeSwitch />
           {signedIn ? (
             <Link href="/app" className="inline-flex h-9 items-center rounded-[10px] bg-fg px-4 text-[14px] font-medium text-bg transition hover:opacity-90">
               Open app

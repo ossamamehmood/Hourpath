@@ -26,7 +26,7 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/app/o
       </header>
       <main id="main" className="mx-auto grid max-w-5xl gap-12 px-6 pb-20 pt-6 sm:px-10 lg:grid-cols-[1fr_440px] lg:pt-16">
         <section>
-          <p className="eyebrow">Step 1 of 2 · Workspace</p>
+          <p className="eyebrow">Step 1 of 2: your workspace</p>
           <h1 className="mt-3 font-display text-[44px] font-semibold leading-[1.02] md:text-[56px]">
             {list.length ? "A new workspace." : `Welcome, ${first}.`}
             <br />

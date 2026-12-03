@@ -78,7 +78,7 @@ export function ProjectPicker({
           {selected ? (
             <>
               {selected.name}
-              {selected.clientName && <span className="text-subtle"> · {selected.clientName}</span>}
+              {selected.clientName && <span className="text-subtle">, {selected.clientName}</span>}
             </>
           ) : (
             "No project"
@@ -131,7 +131,7 @@ export function ProjectPicker({
                 {p ? <ProjectDot color={p.color} /> : <span className="h-2.5 w-2.5 rounded-full border border-dashed border-line-strong" />}
                 <span className="min-w-0 flex-1 truncate">
                   {p ? p.name : <span className="text-muted">No project</span>}
-                  {p?.clientName && <span className="text-subtle"> · {p.clientName}</span>}
+                  {p?.clientName && <span className="text-subtle">, {p.clientName}</span>}
                 </span>
                 {(p?.id ?? null) === value && <Check className="h-4 w-4 text-accent-text" />}
               </li>

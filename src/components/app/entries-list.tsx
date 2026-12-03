@@ -86,10 +86,10 @@ export function EntriesList({
                         <div className="min-w-0">
                           <p className="truncate text-sm">{e.description || <span className="text-subtle">No description</span>}</p>
                           <p className="truncate text-xs text-muted">
-                            {showPerson && <span className="text-fg">{e.userName} · </span>}
+                            {showPerson && <span className="text-fg">{e.userName}, </span>}
                             {e.projectName ?? "No project"}
-                            {e.clientName && ` · ${e.clientName}`}
-                            {e.taskName && ` · ${e.taskName}`}
+                            {e.clientName && `, ${e.clientName}`}
+                            {e.taskName && `, ${e.taskName}`}
                           </p>
                         </div>
                       </div>

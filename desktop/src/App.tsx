@@ -334,7 +334,7 @@ function Main({ view, onSettings }: { view: View; onSettings: () => void }) {
           <Alert tone="info">Your account can&apos;t track time in any workspace yet. Ask an admin to invite you, or create a workspace on the website.</Alert>
         )}
 
-        <section className="card timer" aria-label="Timer">
+        <section className={`card timer${running ? (running.paused ? " paused" : " live") : ""}`} aria-label="Timer">
           {running ? (
             <>
               <div className="what">

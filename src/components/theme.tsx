@@ -75,3 +75,40 @@ export function ThemeToggle({ className }: { className?: string }) {
     </div>
   );
 }
+
+function useResolvedDark() {
+  return useSyncExternalStore(
+    subscribe,
+    () => document.documentElement.dataset.theme === "dark",
+    () => false,
+  );
+}
+
+/** One round button that flips between light and dark, with the icon turning over. */
+export function ThemeSwitch({ className }: { className?: string }) {
+  const dark = useResolvedDark();
+  const { set } = useTheme();
+  return (
+    <button
+      type="button"
+      onClick={() => set(dark ? "light" : "dark")}
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+      title={dark ? "Light mode" : "Dark mode"}
+      className={cn(
+        "group relative grid h-9 w-9 place-items-center overflow-hidden rounded-full border border-line-strong text-fg transition-[border-color,background-color] duration-200 hover:border-[var(--signal-500)] hover:bg-[color-mix(in_oklab,var(--signal-500)_14%,transparent)]",
+        className,
+      )}
+    >
+      <Sun
+        className={cn("absolute h-[17px] w-[17px] transition-all duration-500 ease-[var(--ease-out)]", dark ? "rotate-0 scale-100 opacity-100" : "-rotate-90 scale-50 opacity-0")}
+        strokeWidth={1.8}
+        aria-hidden
+      />
+      <Moon
+        className={cn("absolute h-[16px] w-[16px] transition-all duration-500 ease-[var(--ease-out)]", dark ? "rotate-90 scale-50 opacity-0" : "rotate-0 scale-100 opacity-100")}
+        strokeWidth={1.8}
+        aria-hidden
+      />
+    </button>
+  );
+}

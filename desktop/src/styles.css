@@ -591,3 +591,127 @@ p {
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* 1.4: the same lime, night look as the web app ------------------------------ */
+body {
+  background:
+    radial-gradient(26rem 16rem at 100% -10%, rgb(195 234 59 / 0.14), transparent 65%),
+    radial-gradient(20rem 14rem at -10% 110%, rgb(43 181 164 / 0.1), transparent 60%),
+    var(--bg);
+}
+.top {
+  position: relative;
+}
+.top::after {
+  content: "";
+  position: absolute;
+  inset: auto 16px 0 16px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(195 234 59 / 0.45), transparent);
+}
+.conn i {
+  background: var(--signal);
+  box-shadow: 0 0 0 0 rgb(195 234 59 / 0.55);
+  animation: hp-pulse 1.8s ease-in-out infinite;
+}
+.conn.off i {
+  animation: none;
+  box-shadow: none;
+}
+@keyframes hp-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(195 234 59 / 0.55); }
+  50% { box-shadow: 0 0 0 5px rgb(195 234 59 / 0); }
+}
+.card {
+  border-radius: 18px;
+  background:
+    radial-gradient(14rem 8rem at 100% 0%, rgb(195 234 59 / 0.08), transparent 70%),
+    var(--raised);
+  animation: hp-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes hp-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.timer.live {
+  border-color: rgb(195 234 59 / 0.5);
+  animation: hp-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) both, hp-breathe 3.2s ease-in-out 600ms infinite;
+}
+.timer.paused {
+  border-color: rgb(242 178 62 / 0.45);
+}
+@keyframes hp-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(195 234 59 / 0), 0 18px 40px -24px rgb(110 138 16 / 0.5); }
+  50% { box-shadow: 0 0 0 4px rgb(195 234 59 / 0.16), 0 18px 40px -20px rgb(110 138 16 / 0.65); }
+}
+.timer.live .clock {
+  background: linear-gradient(180deg, #ecffb8, #c3ea3b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@media (prefers-color-scheme: light) {
+  .timer.live .clock {
+    background: linear-gradient(180deg, #4f630c, #0b0c0a);
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+}
+.slot i b {
+  background: linear-gradient(90deg, #9fc41d, #d3f65e);
+}
+.btn {
+  position: relative;
+  overflow: hidden;
+  transition: background 0.15s, transform 0.15s, box-shadow 0.2s;
+}
+.btn.primary {
+  background: linear-gradient(180deg, #d3f65e, #c3ea3b);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 8px 22px -12px rgb(159 196 29 / 0.9);
+}
+.btn.primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #e0fd8c, #c3ea3b);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 12px 26px -10px rgb(159 196 29 / 0.95);
+}
+.btn.primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.5) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+.btn.primary:hover::after {
+  transform: translateX(120%);
+}
+.btn.secondary:hover:not(:disabled) {
+  border-color: rgb(195 234 59 / 0.55);
+}
+.icon-btn:hover {
+  color: var(--signal);
+}
+.input:focus,
+.select:focus {
+  border-color: var(--signal);
+  box-shadow: 0 0 0 3px rgb(195 234 59 / 0.18);
+}
+::selection {
+  background: #d3f65e;
+  color: #0b0c0a;
+}
+/* Lime scrollbars, like the website. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #c3ea3b, #9fc41d);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #d3f65e, #c3ea3b);
+  background-clip: padding-box;
+}
+* { scrollbar-color: #c3ea3b transparent; }

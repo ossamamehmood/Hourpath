@@ -165,7 +165,7 @@ test.describe.serial("agency journey", () => {
     await edit.getByText("Show apps used", { exact: true }).click();
     await edit.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText(/^Saved\. The client sees the change/)).toBeVisible();
-    await expect(page.getByText(/shows .*apps/)).toBeVisible();
+    await expect(page.getByText(/Shows .*apps/)).toBeVisible();
     await g.goto(url);
     await expect(g.getByRole("heading", { name: "Work log" })).toBeVisible();
 
@@ -185,7 +185,7 @@ test.describe.serial("agency journey", () => {
     await allDlg.getByRole("button", { name: "Create link" }).click();
     const allUrl = await allDlg.getByLabel("Share link").inputValue();
     await allDlg.getByRole("button", { name: "Done" }).click();
-    await expect(page.getByText(/Acme Corp · All time/)).toBeVisible();
+    await expect(page.getByText(/Acme Corp, All time/)).toBeVisible();
     await g.goto(allUrl);
     await expect(g.getByText(/^All time, .* to today/)).toBeVisible();
     await guest.close();
