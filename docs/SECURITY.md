@@ -60,7 +60,7 @@ Postgres-backed fixed windows: sign-up 8/h per IP; login 10/15min per account an
 
 ## Tests
 
-`tests/e2e/security.spec.ts` checks the header baseline on public pages, that cron and workspace APIs refuse anonymous and cross-site callers, that unknown share links reveal nothing, and that health output has no secrets. The main journey test fails on any CSP violation. CI also runs `npm audit` on every pull request, and Dependabot proposes updates weekly.
+`tests/e2e/security.spec.ts` checks the header baseline on public pages, that cron and workspace APIs refuse anonymous and cross-site callers, that unknown share links reveal nothing, and that health output has no secrets. The main journey test fails on any CSP violation. CI also runs `npm audit` for the website and the desktop window, `cargo audit` for the desktop app's Rust crates, and CodeQL code scanning (`security-extended` queries for TypeScript and for the workflows) on every pull request and weekly. Dependabot proposes updates weekly for all three (website npm, desktop npm, desktop Cargo) and monthly for GitHub Actions.
 
 ## Audit log
 
@@ -80,11 +80,12 @@ Neon keeps point-in-time history for the database (window depends on the Neon pl
 
 See `KNOWN_LIMITATIONS.md` (no 2FA/SSO yet, CSP allows inline scripts, email deliverability depends on a verified domain).
 
-## Windows app
+## Desktop app (Windows and Mac)
 
-- The device token lives in Windows Credential Manager, and every network call is made from Rust. The window's JavaScript never sees the token, and the window may only call the app's own commands (Tauri capability `core:default`, strict CSP, frozen prototypes).
+- The device token lives in Windows Credential Manager or the macOS Keychain, and every network call is made from Rust. The window's JavaScript never sees the token, and the window may only call the app's own commands (Tauri capability `core:default`, strict CSP, frozen prototypes).
 - Links the window can open are limited to pages on the HourPath server and the GitHub releases page.
-- The keyboard hook counts key-down events and never reads the key code. Nothing typed is stored or sent.
+- Key presses are counted (a low-level hook on Windows, the system's event counters on Mac) without ever reading the key code Nothing typed is stored or sent.
 - Signing out revokes the token on the server and deletes anything still queued on disk.
-- Releases are built only by GitHub Actions from a tagged commit and published with a SHA-256 checksum. They aren't code-signed yet (see KNOWN_LIMITATIONS).
+- Updates install only if their signature matches the public key built into the app (Tauri updater, minisign). The private key lives only in the `TAURI_SIGNING_PRIVATE_KEY` repository secret and with the owner.
+- Releases are built only by GitHub Actions and published with a SHA-256 checksum. They aren't code-signed yet (see KNOWN_LIMITATIONS).
 
