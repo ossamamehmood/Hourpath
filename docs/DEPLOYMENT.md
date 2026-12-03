@@ -79,8 +79,10 @@ free Neon plan allows 10 branches in total, including `main`.
 
 GitHub sometimes delivers a push notification to Vercel late. On December 2, a delayed notification for an older commit deployed after a newer one and quietly put production back a version. After each merge, open `/api/health` and check `commit` is the merge commit. If it isn't, redeploy that commit (Vercel → Deployments, or the API with `gitSource.sha`).
 
-## Releasing the Windows app
+## Releasing the desktop apps (Windows and Mac)
 
-Nothing to do by hand. Every time the "Desktop app" workflow passes on `main`, it publishes the installer as the release `desktop-v<version>` (from `desktop/package.json`): it creates the release the first time and refreshes the files after that. Every "Download for Windows" button links to `/download/windows`, which redirects to the newest installer, so a click downloads it straight away.
+Nothing to do by hand. Every time the "Desktop app" workflow passes on `main`, it publishes the installers as the release `desktop-v<version>` (from `desktop/package.json`): it creates the release the first time and refreshes the files after that. Every "Download for Windows" or "Download for Mac" button links to `/download/windows` or `/download/mac`, which redirect to the newest installer, so a click downloads it straight away.
 
 For a new version, bump it in `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/tauri.conf.json` and `src/lib/desktop.ts`, then merge.
+
+Automatic updates need the repository secret `TAURI_SIGNING_PRIVATE_KEY` (GitHub → Settings → Secrets and variables → Actions). With it, each release also carries signed update packages and `latest.json`, and the app's "Check for updates" installs new versions by itself. Without it, builds still pass and the app falls back to opening the download page.

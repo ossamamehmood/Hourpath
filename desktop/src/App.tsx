@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ipc, message, type Policy, type Project, type UpdateInfo, type View } from "./ipc";
+import { ipc, message, type Policy, type Project, type UpdateInfo, type UpdateProgress, type View } from "./ipc";
 import { clock, elapsedSeconds, minutesLabel, slotProgress, timeOfDay } from "./time";
 
 /* Icons (stroke paths, 24 px grid) ----------------------------------------- */
@@ -445,8 +445,6 @@ function IdleSheet({ view }: { view: View }) {
 /* Settings -------------------------------------------------------------------- */
 function Settings({ view, onClose }: { view: View; onClose: () => void }) {
   const [autostart, setAutostart] = useState<boolean | null>(null);
-  const [update, setUpdate] = useState<UpdateInfo | null>(null);
-  const check = useAction();
   const out = useAction();
   useEffect(() => {
     ipc.getAutostart().then(setAutostart).catch(() => setAutostart(false));
@@ -490,27 +488,7 @@ function Settings({ view, onClose }: { view: View; onClose: () => void }) {
           </select>
         </div>
         <div className="divider" />
-        <div style={{ display: "grid", gap: 8 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
-            <span>Version {view.version}</span>
-            <button className="btn secondary" style={{ height: 32 }} disabled={check.busy} onClick={() => void check.run(async () => setUpdate(await ipc.checkUpdate()))}>
-              {check.busy ? "Checking…" : "Check for updates"}
-            </button>
-          </div>
-          {check.error && <Alert>{check.error}</Alert>}
-          {update && (
-            <Alert tone="info">
-              {update.newer ? (
-                <>
-                  Version {update.latest} is out.{" "}
-                  <button className="link" onClick={() => void ipc.openReleases()}>Download it</button>
-                </>
-              ) : (
-                "You have the latest version."
-              )}
-            </Alert>
-          )}
-        </div>
+        <Updates version={view.version} />
         <div className="divider" />
         <div style={{ display: "grid", gap: 10 }}>
           <p className="small muted">
@@ -522,6 +500,85 @@ function Settings({ view, onClose }: { view: View; onClose: () => void }) {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Check for updates. When a newer version is out, it downloads, installs and
+ * reopens HourPath without any more clicks.
+ */
+function Updates({ version }: { version: string }) {
+  const [info, setInfo] = useState<UpdateInfo | null>(null);
+  const [progress, setProgress] = useState<UpdateProgress | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const off = ipc.onUpdateProgress(setProgress);
+    return () => void off.then((f) => f());
+  }, []);
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    setProgress(null);
+    try {
+      const found = await ipc.checkUpdate();
+      setInfo(found);
+      if (found.newer && found.automatic) {
+        await ipc.installUpdate(); // HourPath restarts when this succeeds
+      }
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pct = progress?.total ? Math.min(100, Math.round((progress.downloaded / progress.total) * 100)) : null;
+  const label = !busy
+    ? "Check for updates"
+    : progress?.phase === "installing"
+      ? "Installing…"
+      : progress
+        ? `Downloading${pct === null ? "…" : ` ${pct}%`}`
+        : "Checking…";
+  return (
+    <div style={{ display: "grid", gap: 8 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
+        <span>Version {version}</span>
+        <button className="btn secondary" style={{ height: 32 }} disabled={busy} onClick={() => void run()}>
+          {label}
+        </button>
+      </div>
+      {busy && progress && (
+        <div
+          className="meter"
+          role="progressbar"
+          aria-label="Update download"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct ?? undefined}
+        >
+          <span style={{ width: `${progress.phase === "installing" ? 100 : (pct ?? 10)}%` }} />
+        </div>
+      )}
+      {busy && info?.newer && info.automatic && (
+        <p className="small muted">
+          Updating to {info.latest}. HourPath reopens by itself when it&apos;s done, and your timer keeps running.
+        </p>
+      )}
+      {error && <Alert>{error}</Alert>}
+      {!busy && info && !error && (
+        <Alert tone="info">
+          {info.newer ? (
+            <>
+              Version {info.latest} is out.{" "}
+              <button className="link" onClick={() => void ipc.openReleases()}>Download it</button>
+            </>
+          ) : (
+            "You have the latest version."
+          )}
+        </Alert>
+      )}
     </div>
   );
 }

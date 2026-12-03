@@ -57,7 +57,8 @@ export type Project = {
   tasks: { id: string; name: string }[];
 };
 
-export type UpdateInfo = { current: string; latest: string | null; newer: boolean; url: string };
+export type UpdateInfo = { current: string; latest: string | null; newer: boolean; url: string; automatic: boolean };
+export type UpdateProgress = { phase: "downloading" | "installing"; downloaded: number; total: number | null };
 
 export const ipc = {
   state: () => invoke<View>("get_state"),
@@ -86,6 +87,8 @@ export const ipc = {
   getAutostart: () => invoke<boolean>("get_autostart"),
   setAutostart: (enabled: boolean) => invoke<boolean>("set_autostart", { enabled }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
+  installUpdate: () => invoke<void>("install_update"),
+  onUpdateProgress: (fn: (p: UpdateProgress) => void) => listen<UpdateProgress>("update-progress", (e) => fn(e.payload)),
 };
 
 /** Errors from Rust commands arrive as plain strings. */

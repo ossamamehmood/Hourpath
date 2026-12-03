@@ -124,6 +124,9 @@ export default function DownloadPage() {
             <Steps steps={MAC_STEPS} />
           </div>
         </div>
+        <p className="mt-10 max-w-[60ch] text-[15px] leading-relaxed text-[var(--muted)]">
+          You only install once. After that, open Settings in the app and click <strong className="font-medium text-[var(--fg)]">Check for updates</strong>: a newer version downloads, installs and reopens by itself. Every update is signed, and the app refuses one that isn&apos;t.
+        </p>
       </section>
 
       <section aria-labelledby="records" className="mt-28 grid gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
