@@ -441,7 +441,7 @@
     var(--bg);
 }
 .side-night {
-  position: relative;
+  /* No position here: the sidebar is sticky on desktop and absolute in the drawer. */
   isolation: isolate;
   background:
     radial-gradient(22rem 16rem at 10% -4%, rgb(195 234 59 / 0.2), transparent 65%),
@@ -609,4 +609,43 @@
 [data-theme="dark"] {
   --scroll-track: rgb(255 255 255 / 0.04);
   --scroll-thumb: linear-gradient(180deg, var(--signal-400), var(--signal-600));
+}
+
+/* Collapsible desktop sidebar */
+@media (min-width: 64rem) {
+  .app-grid {
+    grid-template-columns: var(--nav-w, 256px) minmax(0, 1fr);
+    transition: grid-template-columns 320ms var(--ease-out);
+  }
+}
+.nav-scroll { scrollbar-width: none; }
+.nav-scroll::-webkit-scrollbar { display: none; }
+/* Labels for the folded sidebar, shown beside each icon on hover or focus. */
+.nav-tip::after {
+  content: attr(data-tip);
+  position: fixed;
+  left: 84px;
+  margin-top: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #0b0c0a;
+  border: 1px solid rgb(195 234 59 / 0.25);
+  color: #f2f2ec;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.7);
+  z-index: 60;
+}
+.nav-tip:hover::after,
+.nav-tip:focus-visible::after {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-grid { transition: none; }
 }

@@ -6,6 +6,7 @@ import { toRunningDTO } from "@/server/pages/dto";
 import { AppShell } from "@/components/app/shell";
 import { serverNow } from "@/server/clock";
 import { isEmailConfigured } from "@/server/email";
+import { cookies } from "next/headers";
 
 export default async function WorkspaceLayout({ children, params }: LayoutProps<"/app/[ws]">) {
   const { ws } = await params;
@@ -17,8 +18,10 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
       notifications: await listNotifications(tx, user.id, ctx.workspace.id),
     })),
   ]);
+  const navCollapsed = (await cookies()).get("hp_nav")?.value === "collapsed";
   return (
     <AppShell
+      navCollapsed={navCollapsed}
       slug={ws}
       workspaceName={ctx.workspace.name}
       role={ctx.role}
