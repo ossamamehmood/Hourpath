@@ -538,3 +538,55 @@
 }
 .timer-live { animation: hp-breathe 3.2s var(--ease-in-out) infinite; }
 @media (prefers-reduced-motion: reduce) { .timer-live { animation: none; } }
+
+/* ---------- Scrollbars: lime thumb on a quiet track, everywhere ---------- */
+:root {
+  --scroll-thumb: linear-gradient(180deg, var(--signal-500), var(--signal-600));
+  --scroll-thumb-solid: var(--signal-500);
+  --scroll-track: color-mix(in oklab, var(--fg) 5%, transparent);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb-solid) var(--scroll-track);
+}
+/* Chromium and Safari draw the styled version below instead. */
+@supports selector(::-webkit-scrollbar) {
+  * { scrollbar-width: auto; scrollbar-color: auto; }
+}
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  background: var(--scroll-track);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  min-height: 40px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, var(--signal-300), var(--signal-500));
+  background-clip: padding-box;
+  border-width: 2px;
+}
+::-webkit-scrollbar-thumb:active {
+  background: var(--signal-600);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner { background: transparent; }
+/* Smaller inside panels, menus and dialogs. */
+:where(dialog, [role="menu"], .overflow-x-auto, .overflow-y-auto, .overflow-auto)::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+:where(dialog, [role="menu"], .overflow-x-auto, .overflow-y-auto, .overflow-auto)::-webkit-scrollbar-thumb {
+  border-width: 2px;
+}
+[data-theme="dark"] {
+  --scroll-track: rgb(255 255 255 / 0.04);
+  --scroll-thumb: linear-gradient(180deg, var(--signal-400), var(--signal-600));
+}
