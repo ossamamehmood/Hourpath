@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1 (December 3, 2026)
+
+### Changed
+
+- Lime scrollbars across the site and app: a rounded lime gradient thumb on a quiet track. It gets brighter and wider on hover, and is slimmer inside menus, dialogs and scrolling tables. Firefox gets a lime thin scrollbar too.
+
 ## 1.8.0 (December 3, 2026)
 
 ### Changed
