@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { motion } from "motion/react";
 import {
   BarChart3,
@@ -10,7 +10,8 @@ import {
   CalendarDays,
   GalleryHorizontalEnd,
   Check,
-  ChevronLeft,
+  ChevronsLeft,
+  ChevronsRight,
   ChevronsUpDown,
   FolderKanban,
   LayoutDashboard,
@@ -113,7 +114,13 @@ export function AppShell(props: Props) {
     };
   }, [open]);
 
-  const renderNav = (compact: boolean) => (
+  const modKey = useSyncExternalStore(
+    () => () => {},
+    () => (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"),
+    () => "Ctrl",
+  );
+
+  const renderNav = (compact: boolean, desktop = false) => (
     <nav aria-label="Main" className={cn("flex min-h-0 flex-1 flex-col gap-1 pb-4", compact ? "px-2.5" : "px-3")}>
       <WorkspaceSwitcher current={slug} name={props.workspaceName} role={role} workspaces={props.workspaces} compact={compact} />
       <div className="nav-scroll mt-4 grid min-h-0 gap-0.5 overflow-y-auto overflow-x-hidden">
@@ -154,6 +161,29 @@ export function AppShell(props: Props) {
       </div>
       <div className={cn("mt-auto grid gap-3 pt-6", compact && "justify-items-center")}>
         {compact ? <ThemeSwitch className="border-white/15 text-white" /> : <ThemeToggle className="w-fit" />}
+        {desktop && (
+          <button
+            type="button"
+            onClick={toggleNav}
+            aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!compact}
+            title={`${compact ? "Expand" : "Collapse"} sidebar (${modKey}+B)`}
+            className={cn(
+              "group flex h-9 items-center rounded-xl border border-white/10 text-[12.5px] font-medium text-white/60 transition-colors duration-200 hover:border-[color-mix(in_oklab,var(--signal-500)_60%,transparent)] hover:bg-white/[0.06] hover:text-white",
+              compact ? "w-10 justify-center" : "w-full gap-2 px-3",
+            )}
+          >
+            {compact ? (
+              <ChevronsRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--signal-400)]" aria-hidden />
+            ) : (
+              <>
+                <ChevronsLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5 group-hover:text-[var(--signal-400)]" aria-hidden />
+                <span>Collapse</span>
+                <kbd className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 font-sans text-[10.5px] text-white/40">{modKey} B</kbd>
+              </>
+            )}
+          </button>
+        )}
         {!compact && (
           <p className="px-1 text-[11px] leading-relaxed text-white/35">
             HourPath early access.{" "}
@@ -180,17 +210,7 @@ export function AppShell(props: Props) {
             {collapsed ? <LogoSymbol className="h-7 w-7 text-white" /> : <Logo className="text-[14px] text-white transition-opacity group-hover:opacity-90" />}
           </Link>
         </div>
-        {renderNav(collapsed)}
-        <button
-          type="button"
-          onClick={toggleNav}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-expanded={!collapsed}
-          title={`${collapsed ? "Expand" : "Collapse"} sidebar (Ctrl+B)`}
-          className="nav-handle absolute -right-3.5 top-[22px] z-10 grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-[#131a10] text-white/70 shadow-[0_6px_16px_-6px_rgb(0_0_0/0.6)] transition-[color,border-color,transform] duration-200 hover:scale-110 hover:border-[var(--signal-500)] hover:text-[var(--signal-400)]"
-        >
-          <ChevronLeft className={cn("h-4 w-4 transition-transform duration-300 ease-[var(--ease-out)]", collapsed && "rotate-180")} aria-hidden />
-        </button>
+        {renderNav(collapsed, true)}
       </aside>
 
       {/* Mobile drawer */}

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.2 (December 3, 2026)
+
+### Changed
+
+- The sidebar's Collapse control moved to the bottom, where people expect it: a full-width "Collapse" row with its shortcut (Ctrl B, or ⌘ B on Mac), and a single expand arrow when folded.
+- On short screens the menu fades out softly where it scrolls under the bottom controls.
+
+### Fixed
+
+- CI installs retry when the npm registry is slow, instead of failing the run (a registry idle timeout turned one main build red).
+
 ## 1.9.1 (December 3, 2026)
 
 ### Fixed
