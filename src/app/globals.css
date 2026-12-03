@@ -618,7 +618,12 @@
     transition: grid-template-columns 320ms var(--ease-out);
   }
 }
-.nav-scroll { scrollbar-width: none; }
+.nav-scroll {
+  scrollbar-width: none;
+  padding-bottom: 14px;
+  /* A soft fade where the list runs under the bottom controls on short screens. */
+  mask-image: linear-gradient(180deg, black calc(100% - 14px), transparent);
+}
 .nav-scroll::-webkit-scrollbar { display: none; }
 /* Labels for the folded sidebar, shown beside each icon on hover or focus. */
 .nav-tip::after {
