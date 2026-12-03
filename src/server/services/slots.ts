@@ -42,6 +42,8 @@ export type SlotView = {
   keyboard: number | null;
   mouse: number | null;
   topApp: string | null;
+  /** Every app used in this block, most time first. */
+  apps: { name: string; seconds: number }[];
   screenshots: { id: string; screen: number; width: number; height: number }[];
 };
 
@@ -135,6 +137,7 @@ export async function listSlots(tx: Tx, ctx: WsCtx, opts: { userId: string; from
         keyboard: null,
         mouse: null,
         topApp: null,
+        apps: [],
         screenshots: [],
         _best: p.seconds,
       });
@@ -170,10 +173,12 @@ export async function listSlots(tx: Tx, ctx: WsCtx, opts: { userId: string; from
     const k = key(a.slot_start);
     if (!bySlot.has(k)) continue;
     appTotals.set(a.app_name, (appTotals.get(a.app_name) ?? 0) + a.seconds);
+    bySlot.get(k)!.apps.push({ name: a.app_name, seconds: a.seconds });
     const top = slotTop.get(k);
     if (!top || a.seconds > top.seconds) slotTop.set(k, { name: a.app_name, seconds: a.seconds });
   }
   for (const [k, top] of slotTop) bySlot.get(k)!.topApp = top.name;
+  for (const s of bySlot.values()) s.apps.sort((x, y) => y.seconds - x.seconds);
 
   const slots: SlotView[] = [...bySlot.values()].map((v) => {
     const { _best, ...rest } = v;

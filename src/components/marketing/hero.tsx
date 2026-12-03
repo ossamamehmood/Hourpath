@@ -82,7 +82,7 @@ export function Hero() {
                 Follow a day in HourPath
               </a>
             </div>
-            <p className="mt-5 text-[13px] text-subtle">Free during early access. No card. Works in your browser, with an optional Windows app.</p>
+            <p className="mt-5 text-[13px] text-subtle">Free during early access. No card. Works in your browser, with optional apps for Windows and Mac.</p>
           </motion.div>
         </div>
 

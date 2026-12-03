@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { DESKTOP_DIRECT_PATH } from "@/lib/desktop";
 import { Check, Minus } from "lucide-react";
 import { Hero } from "@/components/marketing/hero";
 import { Route, Stop } from "@/components/marketing/route";
@@ -44,7 +43,7 @@ const COMPARE: { row: string; hp: string | boolean; sheet: string | boolean; mon
   { row: "Logging what you type or the sites you visit", hp: "Never", sheet: false, monitor: "Common" },
   { row: "Activity levels and app names", hp: "Optional, counts only", sheet: false, monitor: "Always on" },
   { row: "Screenshots", hp: "Off unless a workspace turns them on", sheet: false, monitor: "Often always-on" },
-  { row: "Install required", hp: "No. Optional Windows app", sheet: false, monitor: "Usually a desktop agent" },
+  { row: "Install required", hp: "No. Optional Windows and Mac apps", sheet: false, monitor: "Usually a desktop agent" },
 ];
 
 function Cell({ v }: { v: string | boolean }) {
@@ -54,10 +53,10 @@ function Cell({ v }: { v: string | boolean }) {
 }
 
 const FAQ = [
-  ["Do I need to install anything?", "No. HourPath runs in the browser on desktop and mobile. If your team wants the timer in the Windows tray, or screenshots and activity levels that keep working while you're in other apps, there's an optional Windows app."],
+  ["Do I need to install anything?", "No. HourPath runs in the browser on desktop and mobile. If your team wants the timer next to the clock, or screenshots and activity levels that keep working while you're in other apps, there are optional apps for Windows and Mac."],
   [
     "Can HourPath take screenshots of my team?",
-    "Only if a workspace admin turns screenshots on, and only while that person's timer is running. In the browser, each person shares their screen through the browser's own prompt. In the Windows app, the app shows what it records before tracking starts. Either way, people see every screenshot of themselves and can delete any 10-minute block if the workspace allows it.",
+    "Only if a workspace admin turns screenshots on, and only while that person's timer is running. In the browser, each person shares their screen through the browser's own prompt. In the Windows and Mac apps, the app shows what it records before tracking starts. Either way, people see every screenshot of themselves and can delete any 10-minute block if the workspace allows it.",
   ],
   ["What happens if I close the tab while a timer runs?", "Nothing is lost. The timer lives on our server, not in your tab. Reopen HourPath on any device and it's still running."],
   ["Can a client see other clients' work?", "No. Each client link is scoped to one client or project and a date range, with an unguessable address, an optional password and an expiry date. You can revoke it at any time."],
@@ -259,7 +258,7 @@ export default function HomePage() {
             </Link>
             <p className="text-[13px] text-[color-mix(in_oklab,var(--ink-950)_70%,transparent)]">
               Set up in about a minute. Prefer an app?{" "}
-              <a href={DESKTOP_DIRECT_PATH} download className="font-medium underline underline-offset-4">Download for Windows</a>
+              <Link href="/download" className="font-medium underline underline-offset-4">Get it for Windows or Mac</Link>
             </p>
           </div>
         </div>

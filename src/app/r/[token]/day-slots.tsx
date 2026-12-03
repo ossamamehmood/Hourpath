@@ -4,6 +4,7 @@ import { ImageOff } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import type { PublicSlot } from "@/server/services/share";
+import { SlotDetails } from "@/components/app/slot-details";
 import { PROJECT_COLOR_VAR, duration } from "@/lib/format";
 
 type Cell = PublicSlot & { range: string };
@@ -22,7 +23,7 @@ function ActivityBar({ pct }: { pct: number | null }) {
 }
 
 /** One day of a shared report as 10-minute blocks, grouped by hour, like the Timeline. */
-export function DaySlots({ token, slots, timeZone, showActivity, showScreenshots }: { token: string; slots: PublicSlot[]; timeZone: string; showActivity: boolean; showScreenshots: boolean }) {
+export function DaySlots({ token, slots, timeZone, showActivity, showScreenshots, showApps }: { token: string; slots: PublicSlot[]; timeZone: string; showActivity: boolean; showScreenshots: boolean; showApps: boolean }) {
   const [viewing, setViewing] = useState<{ cell: Cell; shot: number } | null>(null);
   // One lane per person (when names are shared), each grouped by hour.
   const lanes = useMemo(() => {
@@ -124,6 +125,7 @@ export function DaySlots({ token, slots, timeZone, showActivity, showScreenshots
                 Open full size
               </a>
             </div>
+            <SlotDetails value={viewing.cell} showActivity={showActivity} showApps={showApps} />
           </div>
         )}
       </Dialog>

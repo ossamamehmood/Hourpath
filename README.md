@@ -27,7 +27,7 @@
 
 ---
 
-Start a timer, pick the client and project, and every hour lands in the right timesheet, budget and client report. HourPath is a website and a full web app, plus an optional Windows app for teams that want the timer in the tray, screenshots of every screen and activity levels. Nothing is recorded that a workspace hasn't switched on.
+Start a timer, pick the client and project, and every hour lands in the right timesheet, budget and client report. HourPath is a website and a full web app, plus optional Windows and Mac apps for teams that want the timer in the tray, screenshots of every screen and activity levels. Nothing is recorded that a workspace hasn't switched on.
 
 ## A look inside
 
@@ -137,9 +137,9 @@ Start a timer, pick the client and project, and every hour lands in the right ti
 | Freelancer | Tracks time only on assigned projects. Rates hidden |
 | Client viewer | Read-only reports for one client |
 
-**Optional screenshots, activity and apps.** All off by default and switched on per workspace. In the browser, each person starts screen sharing themselves. The [Windows app](desktop/README.md) captures every screen at random times and can record activity levels (counts of keys and clicks, never which keys) and app names. Everyone sees what's recorded, can view their own screenshots, and can delete any 10-minute block if the workspace allows it. Captures are encrypted and deleted on a schedule. See [what it can and can't do](docs/SCREENSHOT_AND_MONITORING_LIMITATIONS.md).
+**Optional screenshots, activity and apps.** All off by default and switched on per workspace. In the browser, each person starts screen sharing themselves. The [desktop app](desktop/README.md) for Windows and Mac captures every screen at random times and can record activity levels (counts of keys and clicks, never which keys) and app names. Everyone sees what's recorded, can view their own screenshots, and can delete any 10-minute block if the workspace allows it. Captures are encrypted and deleted on a schedule. See [what it can and can't do](docs/SCREENSHOT_AND_MONITORING_LIMITATIONS.md).
 
-**HourPath for Windows.** A tray app with the same timer, sign-in through the browser, an idle prompt and an offline queue. Download it from [/download](https://hourpath.vercel.app/download) or [GitHub Releases](https://github.com/ossamamehmood/Hourpath/releases).
+**HourPath for Windows and Mac.** A tray (or menu bar) app with the same timer, sign-in through the browser, an idle prompt and an offline queue. Download it from [/download](https://hourpath.vercel.app/download) or [GitHub Releases](https://github.com/ossamamehmood/Hourpath/releases).
 
 ## How it's built
 
@@ -212,7 +212,7 @@ src/
 db/migrations/       SQL schema, RLS policies, app role
 tests/               unit, e2e, visual (README screenshots)
 docs/                product, brand, design, engineering
-desktop/             HourPath for Windows (Tauri 2: Rust core + React window)
+desktop/             HourPath for Windows and Mac (Tauri 2: Rust core + React window)
 ```
 
 ## Documentation

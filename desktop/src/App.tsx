@@ -187,7 +187,7 @@ function Recording({ policy, lastShot }: { policy: Policy | null; lastShot?: str
     {
       on: policy.screenshots,
       icon: I.camera,
-      text: policy.screenshots ? `Screenshots, about every ${minutesLabel(policy.screenshotIntervalMin)}` : "No screenshots",
+      text: policy.screenshots ? `Screenshots, one every ${minutesLabel(policy.screenshotIntervalMin)}` : "No screenshots",
       note: policy.screenshots && lastShot ? `last ${timeOfDay(lastShot)}` : undefined,
     },
     { on: policy.activity, icon: I.pulse, text: policy.activity ? "Activity level (counts of keys and clicks)" : "No activity level" },

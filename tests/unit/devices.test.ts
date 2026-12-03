@@ -209,6 +209,22 @@ describe("desktop screenshots", () => {
   });
 });
 
+describe("one screenshot per screen per interval window", () => {
+  it("accepts captures just either side of a window boundary, refuses a second in the same window", async () => {
+    const u = await makeUser();
+    const slug = await makeWorkspace(u.id, "Win");
+    await asUser(u.id, slug, (tx, ctx) => updateWorkspace(tx, ctx, { screenshotsEnabled: true, screenshotIntervalMin: 10 }));
+    const t0 = slotStartOf(new Date(Date.now() - 3 * 3600_000));
+    await asUser(u.id, slug, (tx, ctx) => createManualEntry(tx, ctx, { startedAt: t0, endedAt: new Date(t0.getTime() + 3600_000), clientRequestId: rid() }));
+    const img = { bytes: Buffer.from("w"), mime: "image/webp" as const, width: 1920, height: 1080, source: "desktop" as const };
+    const shot = (sec: number) => asUser(u.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, { ...img, capturedAt: new Date(t0.getTime() + sec * 1000) }));
+    await shot(590); // 9:59:50 in the first window
+    await shot(610); // 10:00:10, the next window: fine, 20 seconds later
+    await expect(shot(900)).rejects.toThrow(/already has a capture/); // same window as 610
+    await shot(1250); // third window
+  });
+});
+
 describe("idle time", () => {
   it("stops the timer at the moment idling began", async () => {
     const u = await makeUser();

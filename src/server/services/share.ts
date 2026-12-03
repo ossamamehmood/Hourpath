@@ -238,7 +238,10 @@ export type PublicSlot = {
   projectColor: string | null;
   trackedSeconds: number;
   activityPct: number | null;
+  keyboard: number | null;
+  mouse: number | null;
   topApp: string | null;
+  apps: { name: string; seconds: number }[];
   screenshots: { id: string; screen: number }[];
 };
 
@@ -352,17 +355,18 @@ async function publicDay(tx: Tx, link: LinkRecord, day: string): Promise<PublicD
   const slotKeys = slots.map((s) => [s.user_id, new Date(s.slot_start).toISOString()]);
   const users = slotKeys.map((k) => k[0]);
   const starts = slotKeys.map((k) => k[1]);
-  const activity = new Map<string, number>();
+  const activity = new Map<string, { pct: number; keys: number; mouse: number }>();
   if (link.show_activity && slots.length) {
-    const rows = await tx.q<{ user_id: string; slot_start: Date; activity_pct: number }>(
-      `SELECT a.user_id, a.slot_start, a.activity_pct FROM activity_slots a
+    const rows = await tx.q<{ user_id: string; slot_start: Date; activity_pct: number; keyboard_events: number; mouse_events: number }>(
+      `SELECT a.user_id, a.slot_start, a.activity_pct, a.keyboard_events, a.mouse_events FROM activity_slots a
          JOIN unnest($2::uuid[], $3::timestamptz[]) AS k(user_id, slot_start) ON k.user_id = a.user_id AND k.slot_start = a.slot_start
         WHERE a.workspace_id = $1 AND a.activity_pct IS NOT NULL`,
       [link.workspace_id, users, starts],
     );
-    for (const r of rows) activity.set(key(r.user_id, r.slot_start), r.activity_pct);
+    for (const r of rows) activity.set(key(r.user_id, r.slot_start), { pct: r.activity_pct, keys: r.keyboard_events, mouse: r.mouse_events });
   }
   const topApp = new Map<string, string>();
+  const slotApps = new Map<string, { name: string; seconds: number }[]>();
   let apps: PublicDay["apps"] = [];
   if (link.show_apps && slots.length) {
     const rows = await tx.q<{ user_id: string; slot_start: Date; app_name: string; seconds: number }>(
@@ -375,6 +379,7 @@ async function publicDay(tx: Tx, link: LinkRecord, day: string): Promise<PublicD
     const total = new Map<string, number>();
     for (const r of rows) {
       const k = key(r.user_id, r.slot_start);
+      slotApps.set(k, [...(slotApps.get(k) ?? []), { name: r.app_name, seconds: r.seconds }]);
       if ((best.get(k) ?? -1) < r.seconds) {
         best.set(k, r.seconds);
         topApp.set(k, r.app_name);
@@ -396,8 +401,11 @@ async function publicDay(tx: Tx, link: LinkRecord, day: string): Promise<PublicD
       project: s.project,
       projectColor: s.color,
       trackedSeconds: s.tracked,
-      activityPct: activity.get(k) ?? null,
+      activityPct: activity.get(k)?.pct ?? null,
+      keyboard: activity.get(k)?.keys ?? null,
+      mouse: activity.get(k)?.mouse ?? null,
       topApp: topApp.get(k) ?? null,
+      apps: (slotApps.get(k) ?? []).sort((x, y) => y.seconds - x.seconds),
       screenshots: shots.get(k) ?? [],
     };
   });

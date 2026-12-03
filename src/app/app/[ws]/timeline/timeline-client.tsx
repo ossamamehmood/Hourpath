@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ImageOff, Trash2 } from "lucide-react";
 import { deleteSlotAction } from "@/app/app/actions";
+import { SlotDetails } from "@/components/app/slot-details";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ProjectDot } from "@/components/ui/misc";
@@ -150,6 +151,7 @@ export function TimelineHours({ slug, userId, canDelete, rows }: { slug: string;
                 ))}
               </div>
             )}
+            <SlotDetails value={viewing.slot} />
           </div>
         )}
       </Dialog>
