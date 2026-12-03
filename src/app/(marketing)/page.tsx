@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check, Minus } from "lucide-react";
 import { Hero } from "@/components/marketing/hero";
+import { Film } from "@/components/marketing/film";
 import { Route, Stop } from "@/components/marketing/route";
 import { Scatter } from "@/components/marketing/scatter";
 import { TimerDemo } from "@/components/marketing/timer-demo";
@@ -70,6 +71,26 @@ export default function HomePage() {
     <>
       <Route>
         <Hero />
+
+        <Stop time="08:59" id="film">
+          <div className="grid gap-10">
+            <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-end">
+              <div>
+                <Heading>One minute, one hour, one path.</Heading>
+                <Lede>Watch a tracked hour go from the timer to the budget to the client&apos;s report. Then try it on your own work.</Lede>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href="/signup" className="inline-flex h-12 items-center justify-center rounded-2xl bg-[var(--ink-950)] px-6 text-[15px] font-medium text-[var(--ink-50)] transition hover:opacity-90 active:scale-[0.98]">
+                  Try HourPath
+                </Link>
+                <Link href="/download" className="inline-flex h-12 items-center justify-center rounded-2xl border border-line-strong px-5 text-[15px] font-medium transition hover:bg-[var(--bg-sunken)]">
+                  Get the desktop app
+                </Link>
+              </div>
+            </div>
+            <Film />
+          </div>
+        </Stop>
 
         <Stop time="09:00" id="day">
           <div className="grid grid-cols-1 items-center gap-14 pb-10 lg:grid-cols-2">

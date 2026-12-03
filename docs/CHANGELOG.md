@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0 (December 3, 2026)
+
+The HourPath film.
+
+### Added
+
+- A 54-second film right after the homepage hero: a tracked hour goes from the timer to the budget to the client's report, with a voiceover, music and sound design. It plays with sound when pressed (nothing downloads before that), has captions, and sits next to **Try HourPath** and **Get the desktop app**.
+- The film's preview at the top of the README, linking to the full film.
+- The film's source in `docs/film/` (one HTML page that renders every frame, the voiceover script and the render scripts), so it can be changed and re-rendered.
+
 ## 1.5.0 (December 3, 2026)
 
 A polish pass across the app.
