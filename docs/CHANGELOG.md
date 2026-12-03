@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.1 (December 3, 2026)
+
+### Fixed
+
+- The sidebar stays pinned to the full height of the window while you scroll. A CSS rule had turned off its sticky position.
+
+### Added
+
+- Fold the sidebar down to icons with the arrow on its edge, or Ctrl+B (Cmd+B on Mac). Hover an icon to see its name. HourPath remembers your choice.
+- The phone menu closes with Escape and stops the page behind it from scrolling.
+
 ## 1.9.0 (December 3, 2026)
 
 ### Changed

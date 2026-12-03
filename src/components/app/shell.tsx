@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { motion } from "motion/react";
 import {
   BarChart3,
@@ -10,6 +10,7 @@ import {
   CalendarDays,
   GalleryHorizontalEnd,
   Check,
+  ChevronLeft,
   ChevronsUpDown,
   FolderKanban,
   LayoutDashboard,
@@ -26,7 +27,7 @@ import {
 import { Logo, LogoSymbol } from "@/components/brand/logo";
 import { Avatar, Badge } from "@/components/ui/misc";
 import { Menu, MenuItem } from "@/components/ui/menu";
-import { ThemeToggle } from "@/components/theme";
+import { ThemeSwitch, ThemeToggle } from "@/components/theme";
 import { cn } from "@/lib/cn";
 import { can, ROLE_LABEL, type Role } from "@/lib/roles";
 import { relative } from "@/lib/format";
@@ -47,6 +48,8 @@ type Props = {
   serverNow: number;
   notifications: { id: string; title: string; href: string | null; readAt: string | null; createdAt: string }[];
   capturesEnabled: boolean;
+  /** The desktop sidebar was folded to icons last time. */
+  navCollapsed?: boolean;
 };
 
 export function AppShell(props: Props) {
@@ -75,11 +78,46 @@ export function AppShell(props: Props) {
 
   const isActive = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
 
-  const sidebar = (
-    <nav aria-label="Main" className="flex h-full flex-col gap-1 px-3 pb-4">
-      <WorkspaceSwitcher current={slug} name={props.workspaceName} role={role} workspaces={props.workspaces} />
-      <div className="mt-4 grid gap-0.5">
-        <p className="px-3 pb-1.5 text-[11px] font-medium text-white/35">Workspace</p>
+  // Desktop sidebar can fold down to icons. Remembered in a cookie so the server draws it right.
+  const [collapsed, setCollapsed] = useState(Boolean(props.navCollapsed));
+  const toggleNav = useCallback(() => {
+    setCollapsed((c) => {
+      const next = !c;
+      document.cookie = `hp_nav=${next ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
+      return next;
+    });
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b") {
+        const t = e.target as HTMLElement | null;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        e.preventDefault();
+        toggleNav();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleNav]);
+
+  // Mobile drawer: Escape closes it, and the page behind doesn't scroll.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const renderNav = (compact: boolean) => (
+    <nav aria-label="Main" className={cn("flex min-h-0 flex-1 flex-col gap-1 pb-4", compact ? "px-2.5" : "px-3")}>
+      <WorkspaceSwitcher current={slug} name={props.workspaceName} role={role} workspaces={props.workspaces} compact={compact} />
+      <div className="nav-scroll mt-4 grid min-h-0 gap-0.5 overflow-y-auto overflow-x-hidden">
+        <p className={cn("px-3 pb-1.5 text-[11px] font-medium text-white/35 transition-opacity", compact && "sr-only")}>Workspace</p>
         {nav.map(({ href, label, icon: Icon, exact }) => {
           const active = isActive(href, exact);
           return (
@@ -87,14 +125,17 @@ export function AppShell(props: Props) {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
+              aria-label={compact ? label : undefined}
+              data-tip={compact ? label : undefined}
               className={cn(
-                "group relative flex h-10 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition-colors duration-200",
+                "group relative flex h-10 shrink-0 items-center rounded-xl text-[13.5px] font-medium transition-colors duration-200",
+                compact ? "nav-tip w-10 justify-center self-center" : "gap-3 px-3",
                 active ? "text-ink-950" : "text-white/65 hover:text-white",
               )}
             >
               {active && (
                 <motion.span
-                  layoutId="nav-pill"
+                  layoutId={compact ? "nav-pill-compact" : "nav-pill"}
                   className="absolute inset-0 rounded-xl bg-[linear-gradient(135deg,var(--signal-300),var(--signal-500))] shadow-[0_8px_24px_-10px_rgb(195_234_59/0.8),inset_0_1px_0_rgb(255_255_255/0.5)]"
                   transition={{ type: "spring", stiffness: 420, damping: 34 }}
                   aria-hidden
@@ -102,34 +143,54 @@ export function AppShell(props: Props) {
               )}
               {!active && <span className="absolute inset-0 rounded-xl bg-white/0 transition-colors duration-200 group-hover:bg-white/[0.06]" aria-hidden />}
               <Icon
-                className={cn("relative h-[17px] w-[17px] transition-transform duration-300 group-hover:scale-110", active ? "text-ink-950" : "text-white/45 group-hover:text-[var(--signal-400)]")}
+                className={cn("relative h-[17px] w-[17px] shrink-0 transition-transform duration-300 group-hover:scale-110", active ? "text-ink-950" : "text-white/45 group-hover:text-[var(--signal-400)]")}
                 strokeWidth={active ? 2.1 : 1.75}
+                aria-hidden
               />
-              <span className="relative">{label}</span>
+              {!compact && <span className="relative truncate">{label}</span>}
             </Link>
           );
         })}
       </div>
-      <div className="mt-auto grid gap-3 pt-6">
-        <ThemeToggle className="w-fit" />
-        <p className="px-1 text-[11px] leading-relaxed text-white/35">
-          HourPath early access ·{" "}
-          <Link href="/privacy" className="hover:text-white">
-            Privacy
-          </Link>
-        </p>
+      <div className={cn("mt-auto grid gap-3 pt-6", compact && "justify-items-center")}>
+        {compact ? <ThemeSwitch className="border-white/15 text-white" /> : <ThemeToggle className="w-fit" />}
+        {!compact && (
+          <p className="px-1 text-[11px] leading-relaxed text-white/35">
+            HourPath early access.{" "}
+            <Link href="/privacy" className="hover:text-white">
+              Privacy
+            </Link>
+          </p>
+        )}
       </div>
     </nav>
   );
+  const sidebar = renderNav(false);
 
   return (
-    <div className="app-canvas min-h-dvh bg-bg lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
-      {/* Desktop sidebar: always night, in both themes. */}
-      <aside data-theme="dark" className="side-night sticky top-0 hidden h-dvh flex-col pt-5 text-white lg:flex">
-        <Link href={base} className="group mb-4 ml-6 w-fit" aria-label="Dashboard">
-          <Logo className="text-[14px] text-white transition-opacity group-hover:opacity-90" />
-        </Link>
-        {sidebar}
+    <div
+      className="app-canvas app-grid min-h-dvh bg-bg lg:grid"
+      style={{ ["--nav-w" as string]: collapsed ? "76px" : "256px" }}
+      data-nav={collapsed ? "collapsed" : "open"}
+    >
+      {/* Desktop sidebar: always night, in both themes, and pinned to the window's full height. */}
+      <aside data-theme="dark" className="side-night sticky top-0 z-40 hidden h-dvh flex-col pt-5 text-white lg:flex">
+        <div className={cn("mb-4 flex items-center", collapsed ? "justify-center" : "justify-between pl-6 pr-3")}>
+          <Link href={base} className="group w-fit" aria-label="Dashboard">
+            {collapsed ? <LogoSymbol className="h-7 w-7 text-white" /> : <Logo className="text-[14px] text-white transition-opacity group-hover:opacity-90" />}
+          </Link>
+        </div>
+        {renderNav(collapsed)}
+        <button
+          type="button"
+          onClick={toggleNav}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          title={`${collapsed ? "Expand" : "Collapse"} sidebar (Ctrl+B)`}
+          className="nav-handle absolute -right-3.5 top-[22px] z-10 grid h-7 w-7 place-items-center rounded-full border border-white/15 bg-[#131a10] text-white/70 shadow-[0_6px_16px_-6px_rgb(0_0_0/0.6)] transition-[color,border-color,transform] duration-200 hover:scale-110 hover:border-[var(--signal-500)] hover:text-[var(--signal-400)]"
+        >
+          <ChevronLeft className={cn("h-4 w-4 transition-transform duration-300 ease-[var(--ease-out)]", collapsed && "rotate-180")} aria-hidden />
+        </button>
       </aside>
 
       {/* Mobile drawer */}
@@ -180,7 +241,7 @@ export function AppShell(props: Props) {
   );
 }
 
-function WorkspaceSwitcher({ current, name, role, workspaces }: { current: string; name: string; role: Role; workspaces: Props["workspaces"] }) {
+function WorkspaceSwitcher({ current, name, role, workspaces, compact }: { current: string; name: string; role: Role; workspaces: Props["workspaces"]; compact?: boolean }) {
   return (
     <Menu
       align="start"
@@ -189,16 +250,25 @@ function WorkspaceSwitcher({ current, name, role, workspaces }: { current: strin
       trigger={(p) => (
         <button
           {...p}
-          className="flex w-full items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-2.5 py-2.5 text-left text-white transition hover:border-white/20 hover:bg-white/[0.08]"
+          aria-label={compact ? `Workspace: ${name}` : undefined}
+          title={compact ? name : undefined}
+          className={cn(
+            "flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] text-left text-white transition hover:border-white/20 hover:bg-white/[0.08]",
+            compact ? "mx-auto w-fit p-1.5" : "w-full px-2.5 py-2.5",
+          )}
         >
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[linear-gradient(135deg,var(--signal-300),var(--tide-400))] font-display text-[15px] font-semibold text-ink-950 shadow-[0_6px_18px_-8px_rgb(195_234_59/0.9)]">
             {name.slice(0, 1).toUpperCase()}
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13.5px] font-semibold">{name}</span>
-            <span className="block truncate text-[11.5px] text-white/50">{ROLE_LABEL[role]}</span>
-          </span>
-          <ChevronsUpDown className="h-4 w-4 shrink-0 text-white/40" />
+          {!compact && (
+            <>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13.5px] font-semibold">{name}</span>
+                <span className="block truncate text-[11.5px] text-white/50">{ROLE_LABEL[role]}</span>
+              </span>
+              <ChevronsUpDown className="h-4 w-4 shrink-0 text-white/40" />
+            </>
+          )}
         </button>
       )}
     >
