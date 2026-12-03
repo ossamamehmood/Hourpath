@@ -51,4 +51,8 @@ Tip: if you also build the website on the same machine, set `CARGO_TARGET_DIR` t
 
 GitHub Actions (`.github/workflows/desktop.yml`) builds and tests every change on Windows and macOS, installs (or mounts) the result and checks it starts. When a build on `main` passes, it publishes the release `desktop-vX.Y.Z` with `HourPath-Setup-x64.exe`, `HourPath-macOS.dmg` and `SHA256SUMS.txt`. Steps are in `docs/DEPLOYMENT.md`. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` first.
 
+### Automatic updates
+
+The app uses Tauri's updater. CI signs an update package for each platform with the private key in the repository secret `TAURI_SIGNING_PRIVATE_KEY` (no password) and publishes `latest.json` with the release. The matching public key is in `src-tauri/tauri.conf.json` under `plugins.updater`. Keep the private key somewhere safe: if it's lost, generate a new pair with `npx tauri signer generate`, update both, and everyone installs the next version by hand once.
+
 The installers aren't code-signed yet, so Windows SmartScreen shows a warning the first time, and on a Mac you open the app the first time with right-click → Open (or System Settings → Privacy & Security → Open Anyway). Signing needs a certificate; see `docs/KNOWN_LIMITATIONS.md`.

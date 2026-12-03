@@ -12,9 +12,10 @@ use std::sync::Arc;
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Manager, State, WindowEvent};
+use tauri::{Emitter, Manager, State, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_updater::UpdaterExt;
 
 use engine::{Engine, View, Waiting};
 
@@ -162,11 +163,28 @@ struct UpdateInfo {
     latest: Option<String>,
     newer: bool,
     url: String,
+    /// True when the update can be downloaded and installed from inside the app.
+    automatic: bool,
 }
 
-/// Compares this version with the newest "desktop-v*" release on GitHub.
+/// Checks the signed update manifest first. If that isn't reachable (or the
+/// newest release predates automatic updates), falls back to the release list.
 #[tauri::command]
 async fn check_update(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
+    let current = app.package_info().version.to_string();
+    if let Ok(updater) = app.updater() {
+        match updater.check().await {
+            Ok(Some(u)) => {
+                return Ok(UpdateInfo { current, latest: Some(u.version.clone()), newer: true, url: RELEASES_PAGE.to_string(), automatic: true })
+            }
+            Ok(None) => return Ok(UpdateInfo { latest: Some(current.clone()), current, newer: false, url: RELEASES_PAGE.to_string(), automatic: true }),
+            Err(e) => log::warn!("update manifest unavailable: {e}"),
+        }
+    }
+    check_release_list(current).await
+}
+
+async fn check_release_list(current: String) -> Result<UpdateInfo, String> {
     #[derive(serde::Deserialize)]
     struct Rel {
         tag_name: String,
@@ -174,7 +192,6 @@ async fn check_update(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
         draft: bool,
         prerelease: bool,
     }
-    let current = app.package_info().version.to_string();
     let client = reqwest::Client::builder()
         .user_agent(format!("HourPath-Desktop/{current}"))
         .timeout(std::time::Duration::from_secs(15))
@@ -194,7 +211,51 @@ async fn check_update(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
         None => (None, RELEASES_PAGE.to_string()),
     };
     let newer = latest_v.as_deref().map(|l| version_newer(l, &current)).unwrap_or(false);
-    Ok(UpdateInfo { current, latest: latest_v, newer, url })
+    Ok(UpdateInfo { current, latest: latest_v, newer, url, automatic: false })
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateProgress {
+    phase: &'static str,
+    downloaded: u64,
+    total: Option<u64>,
+}
+
+/// Downloads the newest version, checks its signature, installs it and
+/// reopens HourPath. The timer lives on the server, so it keeps running.
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle, e: E<'_>) -> Result<(), String> {
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|_| "Couldn't reach the update server. Are you online?".to_string())?
+        .ok_or_else(|| "You already have the latest version.".to_string())?;
+    let mut downloaded: u64 = 0;
+    let progress = app.clone();
+    let bytes = update
+        .download(
+            move |chunk, total| {
+                downloaded += chunk as u64;
+                let _ = progress.emit("update-progress", UpdateProgress { phase: "downloading", downloaded, total });
+            },
+            || {},
+        )
+        .await
+        .map_err(|err| {
+            log::warn!("update download failed: {err}");
+            "The download didn't finish, or its signature didn't match. Nothing was changed. Try again in a moment.".to_string()
+        })?;
+    let _ = app.emit("update-progress", UpdateProgress { phase: "installing", downloaded: bytes.len() as u64, total: Some(bytes.len() as u64) });
+    // Save the current 10-minute block before the app closes.
+    e.on_exit();
+    // On Windows the installer takes over from here and reopens HourPath.
+    update.install(bytes).map_err(|err| {
+        log::warn!("update install failed: {err}");
+        "The update couldn't be installed. Download it from the website instead.".to_string()
+    })?;
+    app.restart();
 }
 
 fn version_newer(a: &str, b: &str) -> bool {
@@ -212,6 +273,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .setup(move |app| {
             let server = std::env::var("HOURPATH_SERVER").unwrap_or_else(|_| DEFAULT_SERVER.to_string());
@@ -296,6 +358,7 @@ pub fn run() {
             get_autostart,
             set_autostart,
             check_update,
+            install_update,
         ])
         .build(tauri::generate_context!())
         .expect("error while building HourPath")

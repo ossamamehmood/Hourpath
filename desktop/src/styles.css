@@ -554,3 +554,23 @@ p {
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
+
+/* Update download progress */
+.meter {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tide);
+  transition: width 0.3s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .meter > span {
+    transition: none;
+  }
+}

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.0 (December 3, 2026)
+
+Automatic updates for the desktop app.
+
+### Added
+
+- "Check for updates" in the app's Settings now downloads, installs and reopens HourPath by itself when a newer version is out, with a progress bar. Works on Windows and Mac. The timer keeps running throughout, since it lives on the server.
+- Updates are signed. The app only installs a package whose signature matches the key built into it, and falls back to opening the download page if the update server can't be reached.
+- Each release now includes signed update packages and a `latest.json` manifest, built by CI when the `TAURI_SIGNING_PRIVATE_KEY` repository secret is set.
+- The download page explains that you only install once.
+
+### Note
+
+Versions 1.0 and 1.1 predate automatic updates: install 1.2 once by hand, and every update after that is automatic.
+
 ## 1.1.0 (December 3, 2026)
 
 HourPath for Mac, project billing that matches how you actually charge, and richer screenshot details.

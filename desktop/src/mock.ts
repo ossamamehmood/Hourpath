@@ -95,7 +95,9 @@ export function installMock(screen: string) {
       case "get_autostart":
         return true;
       case "check_update":
-        return { current: "1.0.0", latest: "1.0.0", newer: false, url: "" };
+        return { current: "1.2.0", latest: "1.2.0", newer: false, url: "", automatic: true };
+      case "install_update":
+        return null;
       case "plugin:event|listen":
         return 1;
       default:
