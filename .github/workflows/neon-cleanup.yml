@@ -1,0 +1,77 @@
+name: Clean up preview databases
+
+# Each preview deployment on Vercel gets its own copy of the database (a Neon
+# branch named preview/<git branch>). Vercel only lets Neon delete a copy when
+# the branch's last preview deployment is deleted, which can take months, and
+# the free plan allows 10 branches. Without cleanup, previews start failing
+# with "Resource provisioning failed".
+#
+# This deletes the copy as soon as its pull request closes, and once a day
+# sweeps any preview copy whose git branch no longer exists. It never touches
+# main or any branch that isn't named preview/...
+#
+# Needs the repository secret NEON_API_KEY (Neon → Account settings → API
+# keys). Without it, the workflow does nothing.
+on:
+  # pull_request_target so it also runs for Dependabot pull requests. Safe:
+  # it never checks out or runs code from the pull request.
+  pull_request_target:
+    types: [closed]
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neon-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Delete preview database copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID || 'rough-flower-89775296' }}
+      CLOSED_BRANCH: ${{ github.event.pull_request.head.ref }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Delete stale preview copies
+        run: |
+          set -euo pipefail
+          if [ -z "${NEON_API_KEY}" ]; then
+            echo "NEON_API_KEY isn't set, so there's nothing to do."
+            exit 0
+          fi
+          api="https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}"
+          auth=(-H "Authorization: Bearer ${NEON_API_KEY}" -H "Accept: application/json")
+
+          branches=$(curl -fsS "${auth[@]}" "${api}/branches")
+          # Only copies made for previews, never the default branch.
+          echo "$branches" | jq -r '.branches[] | select((.name | startswith("preview/")) and (.default | not)) | "\(.id)\t\(.name)"' > previews.tsv
+          echo "Preview copies: $(wc -l < previews.tsv)"
+
+          # Git branches that still exist.
+          gh api --paginate "repos/${REPO}/branches" --jq '.[].name' > live.txt
+
+          deleted=0
+          while IFS=$'\t' read -r id name; do
+            [ -z "$id" ] && continue
+            git_branch="${name#preview/}"
+            reason=""
+            if [ -n "${CLOSED_BRANCH:-}" ] && [ "$git_branch" = "$CLOSED_BRANCH" ]; then
+              reason="its pull request closed"
+            elif ! grep -qxF -- "$git_branch" live.txt; then
+              reason="the git branch is gone"
+            fi
+            if [ -n "$reason" ]; then
+              echo "Deleting $name ($reason)"
+              curl -fsS -X DELETE "${auth[@]}" "${api}/branches/${id}" > /dev/null
+              deleted=$((deleted + 1))
+            fi
+          done < previews.tsv
+          echo "Deleted $deleted preview copies."

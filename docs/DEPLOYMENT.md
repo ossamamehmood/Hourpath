@@ -69,11 +69,17 @@ free Neon plan allows 10 branches in total, including `main`.
 
 - Dependabot branches don't get Vercel previews (`git.deploymentEnabled` in
   `vercel.json`); GitHub Actions still runs the full test suite on them.
-- After a pull request is merged, delete its preview branch in the Neon
-  console (Branches, then Clean up branches, then Delete all Preview
-  branches). `main` is never selected by that action.
-- If a preview fails with "Resource provisioning failed", the branch limit
-  has been reached: clean up as above.
+- Neon (through Vercel) only deletes a preview copy once Vercel deletes the
+  branch's last preview deployment, which can take months. So
+  `.github/workflows/neon-cleanup.yml` deletes `preview/<branch>` as soon as
+  its pull request closes, and once a day sweeps any preview copy whose git
+  branch no longer exists. It never touches `main` or branches without the
+  `preview/` prefix (such as `backup-before-1-0`). It needs the repository
+  secret `NEON_API_KEY` (Neon console, Account settings, API keys).
+- If a preview still fails with "Resource provisioning failed", the branch
+  limit has been reached: run the "Clean up preview databases" workflow from
+  the Actions tab, or in the Neon console use Branches, then Clean up
+  branches, and tick only the `preview/...` rows.
 
 ## Check the live version after every release
 
