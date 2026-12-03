@@ -97,6 +97,7 @@ test("every page is free of layout glitches", async ({ page }) => {
     `/app/${slug}/projects`,
     `/app/${slug}/clients`,
     `/app/${slug}/reports?range=last_30`,
+    `/app/${slug}/invoices`,
     `/app/${slug}/team`,
     `/app/${slug}/settings`,
     `/app/${slug}/timeline`,
@@ -141,7 +142,7 @@ test("every page is free of layout glitches", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill(owner.password);
   await page.getByRole("button", { name: /sign in|log in/i }).click();
   await page.waitForURL(new RegExp(`/app/${slug}`));
-  const portalPages = [`/app/${slug}`, `/app/${slug}/timesheets`, `/app/${slug}/timeline`, `/app/${slug}/projects`, `/app/${slug}/reports?range=last_30`];
+  const portalPages = [`/app/${slug}`, `/app/${slug}/timesheets`, `/app/${slug}/timeline`, `/app/${slug}/projects`, `/app/${slug}/reports?range=last_30`, `/app/${slug}/invoices`];
   for (const size of sizes) {
     await page.setViewportSize({ width: size.width, height: size.height });
     for (const theme of ["light", "dark"] as const) {

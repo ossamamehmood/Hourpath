@@ -22,6 +22,8 @@ Role matrix in `src/lib/roles.ts`, enforced in services (`assertCan`). The UI on
 
 Client viewers (1.7) are scoped to one client in every query: the portal, the client timesheet, slots and slot comments only ever read time on projects whose `client_id` is theirs. Slots are rebuilt from those entries alone, so a slot that mixes two clients shows only this client's seconds. Screenshots reach a client viewer only when the workspace's "client viewers see screenshots and activity" setting is on and the capture was taken while one of their projects' timers ran; activity and apps follow the same setting, and amounts follow "client viewers see amounts". Clients can approve a week or ask for changes and comment on slots or ask for one to be removed; only the person who tracked the slot or a manager can act on a removal request.
 
+Invoices (2.0) are created and changed only by roles with `invoices.manage` (owner, admin, manager). Client viewers read their own client's issued invoices, and only while the workspace shares amounts; drafts are never shown to them. The workspace JSON export is limited to `workspace.manage` and leaves out password hashes, link tokens, sealed tokens and screenshot images. Email copies of notifications are sent after the request commits, from a system context, once per notification; nothing is emailed until `RESEND_API_KEY` is set.
+
 ## Input, CSRF, XSS
 
 - All inputs validated with Zod on the server.

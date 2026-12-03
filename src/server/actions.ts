@@ -1,9 +1,12 @@
 import "server-only";
+import { after } from "next/server";
+import { isEmailConfigured } from "./email";
+import { flushNotificationEmails } from "./services/notifications";
 import { unstable_rethrow } from "next/navigation";
 import { ZodError } from "zod";
 import { fieldErrors } from "@/lib/validation";
 import type { Tx } from "./db";
-import { withUser } from "./db/context";
+import { withSystem, withUser } from "./db/context";
 import { getSessionUser } from "./auth/session";
 import { fromDbError, UserError } from "./errors";
 import { RateLimitError } from "./rate-limit";
@@ -36,12 +39,17 @@ export async function inWorkspace<T>(slug: string, fn: (tx: Tx, ctx: WsCtx) => P
   const user = await getSessionUser();
   if (!user) throw new UserError("Your session has ended. Sign in again.");
   const meta = await requestMeta();
-  return withUser(user.id, async (tx) => {
+  const result = await withUser(user.id, async (tx) => {
     const ctx = await loadCtx(tx, user.id, slug);
     if (!ctx) throw new UserError("You don't have access to this workspace.");
     ctx.ipHash = meta.ipHash;
     return fn(tx, ctx);
   });
+  // Once the change has committed, email any notifications it made (only when email is set up).
+  if (isEmailConfigured()) {
+    after(() => withSystem((tx) => flushNotificationEmails(tx)).catch((err) => console.error("[email] flush failed", err)));
+  }
+  return result;
 }
 
 export function str(fd: FormData, key: string) {

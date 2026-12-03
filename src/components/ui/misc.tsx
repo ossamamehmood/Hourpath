@@ -29,7 +29,7 @@ const tones: Record<Tone, string> = {
 };
 
 export function Badge({ tone = "neutral", className, children }: { tone?: Tone; className?: string; children: ReactNode }) {
-  return <span className={cn("inline-flex h-[22px] items-center gap-1 rounded-full px-2 text-[11.5px] font-medium", tones[tone], className)}>{children}</span>;
+  return <span className={cn("inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 font-sans text-[11.5px] font-medium tracking-normal", tones[tone], className)}>{children}</span>;
 }
 
 export function ProjectDot({ color, className }: { color?: string | null; className?: string }) {

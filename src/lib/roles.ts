@@ -38,6 +38,7 @@ export type Permission =
   | "timesheets.approve"
   | "reports.view_all"
   | "rates.view"
+  | "invoices.manage"
   | "share.manage"
   | "screenshots.view_all"
   | "audit.view";
@@ -55,6 +56,7 @@ const MATRIX: Record<Permission, Role[]> = {
   "timesheets.approve": ["owner", "admin", "manager", "lead"],
   "reports.view_all": ["owner", "admin", "manager", "lead"],
   "rates.view": ["owner", "admin", "manager"],
+  "invoices.manage": ["owner", "admin", "manager"],
   "share.manage": ["owner", "admin", "manager"],
   "screenshots.view_all": ["owner", "admin"],
   "audit.view": ["owner", "admin"],

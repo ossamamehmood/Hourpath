@@ -186,3 +186,160 @@ export async function reportPdf(input: {
   });
   return doc.save();
 }
+
+/** A clean one-column invoice: who from, who to, lines, totals, notes. */
+export async function invoicePdf(input: {
+  number: string | null;
+  status: string;
+  from: { name: string; details: string | null };
+  to: { name: string; contact: string | null; email: string | null };
+  issueDate: string;
+  dueDate: string;
+  period: string | null;
+  currency: string;
+  lines: { description: string; quantity: number; unit_cents: number; amount_cents: number; kind: string }[];
+  subtotal: number;
+  discount: number;
+  taxBp: number;
+  tax: number;
+  total: number;
+  notes: string | null;
+}) {
+  const doc = await PDFDocument.create();
+  const title = input.number ? `Invoice ${input.number}` : "Draft invoice";
+  doc.setTitle(safe(title));
+  doc.setProducer("HourPath");
+  doc.setCreator("HourPath");
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const W = 595.28;
+  const H = 841.89;
+  const M = 52;
+  let page: PDFPage = doc.addPage([W, H]);
+  let y = H - M;
+  const text = (s: string, x: number, size = 10, f = font, color = INK) => page.drawText(safe(s), { x, y, size, font: f, color });
+  const right = (s: string, xr: number, size = 10, f = font, color = INK) =>
+    page.drawText(safe(s), { x: xr - f.widthOfTextAtSize(safe(s), size), y, size, font: f, color });
+  const m = (c: number) => money(c, input.currency);
+  const wrap = (s: string, f: PDFFont, size: number, max: number) => {
+    const out: string[] = [];
+    for (const para of safe(s).split(/\r?\n/)) {
+      let line = "";
+      for (const word of para.split(/\s+/)) {
+        const next = line ? `${line} ${word}` : word;
+        if (f.widthOfTextAtSize(next, size) > max && line) {
+          out.push(line);
+          line = word;
+        } else line = next;
+      }
+      out.push(line);
+    }
+    return out;
+  };
+
+  // Lime band across the top, then the wordmark.
+  page.drawRectangle({ x: 0, y: H - 6, width: W, height: 6, color: LIME });
+  page.drawText(safe(input.from.name), { x: M, y, size: 15, font: bold, color: INK });
+  right(input.status === "draft" ? "DRAFT" : input.status === "void" ? "VOID" : input.status === "paid" ? "PAID" : "INVOICE", W - M, 11, bold, input.status === "void" ? MUTED : INK);
+  y -= 16;
+  for (const l of wrap(input.from.details ?? "", font, 9, 260)) {
+    if (!l) continue;
+    text(l, M, 9, font, MUTED);
+    y -= 12;
+  }
+  y -= 26;
+
+  // Bill to, and the dates.
+  const top = y;
+  text("Bill to", M, 8, bold, MUTED);
+  y -= 15;
+  text(input.to.name, M, 12, bold);
+  y -= 14;
+  for (const l of [input.to.contact, input.to.email].filter(Boolean) as string[]) {
+    text(l, M, 9.5, font, MUTED);
+    y -= 13;
+  }
+  const leftEnd = y;
+  y = top;
+  const meta: [string, string][] = [
+    ["Invoice", input.number ?? "Draft"],
+    ["Issued", input.issueDate],
+    ["Due", input.dueDate],
+  ];
+  if (input.period) meta.push(["Period", input.period]);
+  for (const [k, v] of meta) {
+    text(k, W - M - 190, 9, font, MUTED);
+    right(v, W - M, 9.5, bold);
+    y -= 15;
+  }
+  y = Math.min(leftEnd, y) - 26;
+
+  // Lines.
+  const cDesc = M;
+  const cQty = W - M - 200;
+  const cUnit = W - M - 100;
+  const cAmt = W - M;
+  const head = () => {
+    text("Description", cDesc, 8, bold, MUTED);
+    right("Qty", cQty, 8, bold, MUTED);
+    right("Rate", cUnit, 8, bold, MUTED);
+    right("Amount", cAmt, 8, bold, MUTED);
+    y -= 8;
+    page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: LINE });
+    y -= 16;
+  };
+  head();
+  for (const l of input.lines) {
+    const desc = wrap(l.description, font, 10, cQty - cDesc - 60);
+    if (y - desc.length * 13 < M + 120) {
+      page = doc.addPage([W, H]);
+      y = H - M;
+      head();
+    }
+    right(l.kind === "hours" ? `${l.quantity.toFixed(2)} h` : String(l.quantity), cQty, 10);
+    right(m(l.unit_cents), cUnit, 10, font, MUTED);
+    right(m(l.amount_cents), cAmt, 10, bold);
+    for (const [i, d] of desc.entries()) {
+      text(d, cDesc, 10, i === 0 ? font : font, i === 0 ? INK : MUTED);
+      y -= 13;
+    }
+    y -= 6;
+    page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.4, color: LINE });
+    y -= 6;
+  }
+
+  // Totals.
+  y -= 8;
+  const tl = W - M - 190;
+  const rows: [string, string][] = [["Subtotal", m(input.subtotal)]];
+  if (input.discount > 0) rows.push(["Discount", `-${m(input.discount)}`]);
+  if (input.taxBp > 0) rows.push([`Tax (${(input.taxBp / 100).toFixed(input.taxBp % 100 ? 2 : 0)}%)`, m(input.tax)]);
+  for (const [k, v] of rows) {
+    text(k, tl, 10, font, MUTED);
+    right(v, W - M, 10);
+    y -= 16;
+  }
+  y -= 14;
+  page.drawRectangle({ x: tl - 10, y: y - 11, width: W - M - tl + 10, height: 30, color: LIME });
+  text("Total due", tl, 11, bold);
+  right(m(input.total), W - M - 8, 13, bold);
+  y -= 56;
+
+  if (input.notes) {
+    text("Notes", M, 8, bold, MUTED);
+    y -= 14;
+    for (const l of wrap(input.notes, font, 9.5, W - 2 * M)) {
+      if (y < M + 30) break;
+      text(l, M, 9.5, font, MUTED);
+      y -= 13;
+    }
+  }
+
+  const pages = doc.getPages();
+  pages.forEach((p, i) => {
+    p.drawText("Made with HourPath", { x: M, y: 28, size: 7.5, font, color: MUTED });
+    const label = `Page ${i + 1} of ${pages.length}`;
+    p.drawText(label, { x: W - M - font.widthOfTextAtSize(label, 7.5), y: 28, size: 7.5, font, color: MUTED });
+  });
+  return doc.save();
+}

@@ -15,6 +15,7 @@ import * as share from "@/server/services/share";
 import * as shots from "@/server/services/screenshots";
 import * as slots from "@/server/services/slots";
 import * as portal from "@/server/services/client-portal";
+import * as invoices from "@/server/services/invoices";
 import * as slotComments from "@/server/services/slot-comments";
 import { markAllRead } from "@/server/services/notifications";
 import { changePassword } from "@/server/services/auth";
@@ -69,6 +70,44 @@ export async function createWorkspaceAction(_: ActionState, fd: FormData): Promi
 export async function updateWorkspaceAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
   return runAction(async () => {
     const section = str(fd, "section");
+    if (section === "invoices") {
+      const input = z
+        .object({
+          prefix: z.string().trim().max(12).regex(/^[A-Za-z0-9#/_-]*$/, "Use letters, numbers, - / _ or #."),
+          next: z.coerce.number().int().min(1).max(99999999),
+          details: z.string().max(1000),
+          footer: z.string().max(1000),
+          tax: z.coerce.number().min(0).max(100),
+          terms: z.coerce.number().int().min(0).max(365),
+        })
+        .parse({
+          prefix: str(fd, "prefix") ?? "",
+          next: str(fd, "next"),
+          details: str(fd, "details") ?? "",
+          footer: str(fd, "footer") ?? "",
+          tax: str(fd, "tax") ?? "0",
+          terms: str(fd, "terms") ?? "14",
+        });
+      await inWorkspace(slug, (tx, ctx) =>
+        ws.updateWorkspaceExtras(tx, ctx, {
+          invoicePrefix: input.prefix,
+          invoiceNextNumber: input.next,
+          invoiceDetails: input.details.trim() || null,
+          invoiceFooter: input.footer.trim() || null,
+          invoiceTaxBp: Math.round(input.tax * 100),
+          invoiceTermsDays: input.terms,
+        }),
+      );
+      refresh(slug);
+      return done("Invoice settings saved");
+    }
+    if (section === "timers") {
+      const raw = str(fd, "autostop") ?? "";
+      const hours = raw === "" ? null : z.coerce.number().int().min(4).max(24).parse(raw);
+      await inWorkspace(slug, (tx, ctx) => ws.updateWorkspaceExtras(tx, ctx, { timerAutostopHours: hours }));
+      refresh(slug);
+      return done(hours ? `Timers stop after ${hours} hours` : "Timers never stop on their own");
+    }
     if (section === "portal") {
       await inWorkspace(slug, (tx, ctx) =>
         ws.updateWorkspace(tx, ctx, { clientPortalDetails: bool(fd, "portalDetails"), clientPortalAmounts: bool(fd, "portalAmounts") }),
@@ -483,6 +522,67 @@ export async function deleteSlotCommentAction(slug: string, id: string): Promise
   });
 }
 
+/* ------------------------------------------------------------------------- */
+/* Invoices                                                                   */
+/* ------------------------------------------------------------------------- */
+
+export async function createInvoiceAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const input = z
+      .object({ clientId: uuid, from: isoDate, to: isoDate, onlyApproved: z.boolean() })
+      .parse({ clientId: str(fd, "clientId"), from: str(fd, "from"), to: str(fd, "to"), onlyApproved: bool(fd, "onlyApproved") });
+    const id = await inWorkspace(slug, (tx, ctx) => invoices.createInvoice(tx, ctx, input));
+    refresh(slug, "/invoices");
+    redirect(`/app/${slug}/invoices/${id}`);
+  });
+}
+
+const draftSchema = z.object({
+  issueDate: isoDate,
+  dueDate: isoDate,
+  discountCents: z.number().int().min(0).max(1e12),
+  taxBp: z.number().int().min(0).max(10000),
+  notes: z.string().max(2000).nullable(),
+  lines: z
+    .array(
+      z.object({
+        kind: z.enum(["hours", "fixed", "custom"]),
+        projectId: z.string().uuid().nullable(),
+        description: z.string().max(500),
+        quantity: z.number().min(-1e6).max(1e6),
+        unitCents: z.number().int().min(-1e10).max(1e10),
+      }),
+    )
+    .max(200),
+});
+
+export async function saveInvoiceAction(slug: string, id: string, input: unknown): Promise<ActionState> {
+  return runAction(async () => {
+    const data = draftSchema.parse(input);
+    await inWorkspace(slug, (tx, ctx) => invoices.saveDraft(tx, ctx, uuid.parse(id), data));
+    refresh(slug, "/invoices");
+    return done("Draft saved");
+  });
+}
+
+export async function invoiceStatusAction(slug: string, id: string, op: "issue" | "paid" | "unpaid" | "void" | "delete"): Promise<ActionState> {
+  return runAction(async () => {
+    const o = z.enum(["issue", "paid", "unpaid", "void", "delete"]).parse(op);
+    const invoiceId = uuid.parse(id);
+    const msg = await inWorkspace(slug, async (tx, ctx) => {
+      if (o === "issue") return `Invoice ${await invoices.issueInvoice(tx, ctx, invoiceId)} issued`;
+      if (o === "paid") return (await invoices.setPaid(tx, ctx, invoiceId, true), "Marked paid");
+      if (o === "unpaid") return (await invoices.setPaid(tx, ctx, invoiceId, false), "Marked unpaid");
+      if (o === "void") return (await invoices.voidInvoice(tx, ctx, invoiceId), "Invoice voided. Its time can be billed again.");
+      await invoices.deleteDraft(tx, ctx, invoiceId);
+      return "Draft deleted";
+    });
+    refresh(slug, "/invoices");
+    if (o === "delete") redirect(`/app/${slug}/invoices`);
+    return done(msg);
+  });
+}
+
 export async function continueEntryAction(slug: string, entryId: string, clientRequestId: string): Promise<ActionState> {
   return runAction(async () => {
     await inWorkspace(slug, async (tx, ctx) => {
@@ -661,6 +761,16 @@ export async function updateProfileAction(_: ActionState, fd: FormData): Promise
     );
     revalidatePath("/app", "layout");
     return done("Profile saved");
+  });
+}
+
+export async function emailPrefsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const user = await requireUser();
+    const on = bool(fd, "emailNotifications");
+    await withUser(user.id, (tx) => tx.q(`UPDATE users SET email_notifications = $2, updated_at = now() WHERE id = $1`, [user.id, on]));
+    revalidatePath("/app/account");
+    return done(on ? "You'll get email copies" : "Email copies are off");
   });
 }
 

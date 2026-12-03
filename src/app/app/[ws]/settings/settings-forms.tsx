@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTimeZones } from "@/lib/use-client-value";
 import { ActionForm } from "@/components/ui/form";
-import { Field, Input, Select, Switch } from "@/components/ui/field";
+import { Field, Input, Select, Switch, Textarea } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/button";
 import { deleteWorkspaceAction, updateWorkspaceAction } from "@/app/app/actions";
 
@@ -22,6 +22,13 @@ type W = {
   allowSlotDelete: boolean;
   portalDetails: boolean;
   portalAmounts: boolean;
+  invoicePrefix: string;
+  invoiceNext: number;
+  invoiceDetails: string;
+  invoiceFooter: string;
+  invoiceTax: number;
+  invoiceTerms: number;
+  autostop: number | null;
 };
 
 export function GeneralForm({ slug, w }: { slug: string; w: W }) {
@@ -140,6 +147,61 @@ export function PortalForm({ slug, w }: { slug: string; w: W }) {
         hint="Only for time on their own projects: screenshots taken while that project's timer ran, activity levels and apps. Turn off to share hours and descriptions only."
       />
       <div><SubmitButton pendingLabel="Saving…">Save client portal</SubmitButton></div>
+    </ActionForm>
+  );
+}
+
+export function InvoiceSettingsForm({ slug, w }: { slug: string; w: W }) {
+  return (
+    <ActionForm action={updateWorkspaceAction.bind(null, slug)}>
+      <input type="hidden" name="section" value="invoices" />
+      <Field label="Your business details" name="details" optional hint="Address, tax or registration number, contact. Printed under your name on every invoice.">
+        {(p) => <Textarea {...p} name="details" defaultValue={w.invoiceDetails} rows={4} maxLength={1000} />}
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-4">
+        <Field label="Number prefix" name="prefix">
+          {(p) => <Input {...p} name="prefix" defaultValue={w.invoicePrefix} maxLength={12} />}
+        </Field>
+        <Field label="Next number" name="next">
+          {(p) => <Input {...p} name="next" type="number" min={1} defaultValue={w.invoiceNext} />}
+        </Field>
+        <Field label="Default tax %" name="tax">
+          {(p) => <Input {...p} name="tax" inputMode="decimal" defaultValue={String(w.invoiceTax)} />}
+        </Field>
+        <Field label="Due after (days)" name="terms">
+          {(p) => <Input {...p} name="terms" type="number" min={0} max={365} defaultValue={w.invoiceTerms} />}
+        </Field>
+      </div>
+      <p className="-mt-2 text-xs text-muted">
+        Next invoice: <span className="font-medium text-fg">{w.invoicePrefix}{String(w.invoiceNext).padStart(4, "0")}</span>, in {w.currency}.
+      </p>
+      <Field label="Default note" name="footer" optional hint="Payment details or a thank-you. Added to new drafts; you can change it on each one.">
+        {(p) => <Textarea {...p} name="footer" defaultValue={w.invoiceFooter} rows={3} maxLength={1000} />}
+      </Field>
+      <div><SubmitButton pendingLabel="Saving…">Save invoice settings</SubmitButton></div>
+    </ActionForm>
+  );
+}
+
+export function TimerPolicyForm({ slug, w }: { slug: string; w: W }) {
+  return (
+    <ActionForm action={updateWorkspaceAction.bind(null, slug)}>
+      <input type="hidden" name="section" value="timers" />
+      <Field
+        label="Stop timers left running"
+        name="autostop"
+        hint="People are reminded once a timer passes 10 hours. You can also stop it for them: the entry ends at the limit, and they're told so they can fix it."
+      >
+        {(p) => (
+          <Select {...p} name="autostop" defaultValue={w.autostop ? String(w.autostop) : ""}>
+            <option value="">Never, just remind them</option>
+            {[8, 10, 12, 16, 24].map((h) => (
+              <option key={h} value={h}>After {h} hours</option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <div><SubmitButton pendingLabel="Saving…">Save timer policy</SubmitButton></div>
     </ActionForm>
   );
 }

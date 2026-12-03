@@ -18,6 +18,7 @@ import {
   LogOut,
   Menu as MenuIcon,
   Plus,
+  Receipt,
   ScrollText,
   Settings,
   Timer,
@@ -51,6 +52,8 @@ type Props = {
   capturesEnabled: boolean;
   /** The desktop sidebar was folded to icons last time. */
   navCollapsed?: boolean;
+  /** Invoices are shown to people who manage them, and to client viewers when amounts are shared. */
+  invoicesVisible?: boolean;
 };
 
 export function AppShell(props: Props) {
@@ -71,6 +74,7 @@ export function AppShell(props: Props) {
     { href: `${base}/projects`, label: "Projects", icon: FolderKanban, show: true },
     { href: `${base}/clients`, label: "Clients", icon: Briefcase, show: role !== "freelancer" },
     { href: `${base}/reports`, label: "Reports", icon: BarChart3, show: true },
+    { href: `${base}/invoices`, label: "Invoices", icon: Receipt, show: Boolean(props.invoicesVisible) },
     { href: `${base}/team`, label: "Team", icon: Users, show: role !== "client_viewer" },
     { href: `${base}/timeline`, label: "Timeline", icon: GalleryHorizontalEnd, show: can(role, "time.track") || can(role, "time.view_all") || role === "client_viewer" },
     { href: `${base}/activity`, label: "Activity log", icon: ScrollText, show: can(role, "audit.view") },

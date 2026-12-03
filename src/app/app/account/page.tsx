@@ -9,12 +9,19 @@ import { AccountForms } from "./account-forms";
 import { DevicesPanel } from "./devices-panel";
 import { listDevices } from "@/server/services/devices";
 import { serverNow } from "@/server/clock";
+import { withUser } from "@/server/db/context";
+import { isEmailConfigured } from "@/server/email";
+import { EmailPrefsForm } from "./email-prefs";
 
 export const metadata = { title: "Account" };
 
 export default async function AccountPage() {
   const user = await requireUser("/app/account");
-  const [ws, devices] = await Promise.all([myWorkspaces(user.id), listDevices(user.id)]);
+  const [ws, devices, prefs] = await Promise.all([
+    myWorkspaces(user.id),
+    listDevices(user.id),
+    withUser(user.id, (tx) => tx.one<{ email_notifications: boolean }>(`SELECT email_notifications FROM users WHERE id = $1`, [user.id])),
+  ]);
   const now = serverNow();
   const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   const ago = (d: Date | null) => {
@@ -55,6 +62,12 @@ export default async function AccountPage() {
             created: new Date(d.created_at).toISOString(),
           }))}
         />
+        <Panel>
+          <PanelHeader title="Email" description="Notifications always appear under the bell in the app." />
+          <div className="px-5 pb-5">
+            <EmailPrefsForm on={prefs?.email_notifications ?? true} configured={isEmailConfigured()} />
+          </div>
+        </Panel>
         <AccountForms user={{ name: user.name, timezone: user.timezone, theme: user.theme }} />
         <Panel>
           <PanelHeader title="Your data" description="Export your time from Reports in any workspace (CSV or PDF). Workspace owners control workspace data; deleting your account removes your personal details and sessions." />

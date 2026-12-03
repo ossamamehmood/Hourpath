@@ -51,3 +51,11 @@ The full matrix is in `src/lib/roles.ts` and shown in the app on the Team page.
 - Billable amount = billable hours × rate snapshot on the entry. Rate priority: project rate → person's rate → workspace default.
 - Budget used = tracked hours ÷ budget hours, or billable amount ÷ budget amount.
 - Timers longer than 24 hours are capped at 24 hours when stopped, with a notice.
+
+## Invoices (2.0)
+
+Managers (owner, admin, project manager) create invoices from billable time that isn't billed yet: one line per project and person, plus fixed-price projects once. Drafts are fully editable (lines, discount, tax, notes, dates). Issuing assigns the next number and locks the invoice; paid, unpaid and void follow. Billed time can't change until the draft is deleted or the invoice voided. Clients see issued invoices and the PDF in their portal.
+
+## Alerts and email (2.0)
+
+Budget alerts at 80% and 100%; reminders at 10 hours of a running timer; optional automatic stop after 8 to 24 hours. Every notification can be emailed (Resend), with a weekly client digest and a Friday timesheet reminder.

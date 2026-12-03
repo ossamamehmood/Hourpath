@@ -9,7 +9,7 @@ Postgres (Neon). Migrations: `db/migrations/*.sql`, applied in order and recorde
 | `users` | Accounts | `email` unique, lowercase; soft delete |
 | `sessions` | Login sessions | `id` = SHA-256 of the token |
 | `email_tokens` | Verify / reset links | `token_hash` unique, single use, expiry |
-| `workspaces` | Tenants | `slug` unique and format-checked; capture policy columns; `client_portal_details` and `client_portal_amounts` decide what client viewers see |
+| `workspaces` | Tenants | `slug` unique and format-checked; capture policy columns; `client_portal_details` and `client_portal_amounts` decide what client viewers see; invoice numbering and defaults (`invoice_*`); `timer_autostop_hours`; `digest_sent_for` and `reminder_sent_for` keep weekly messages to once a week |
 | `memberships` | User ↔ workspace with role | unique (workspace, user); client viewers must have `client_id` |
 | `invitations` | Pending invites | one open invite per (workspace, email); 7-day expiry |
 | `clients` | Clients | unique (workspace, id) for composite foreign keys |
@@ -19,6 +19,8 @@ Postgres (Neon). Migrations: `db/migrations/*.sql`, applied in order and recorde
 | `time_entries` | Time | see below |
 | `timesheet_approvals` | Weekly submit/approve | unique (workspace, user, week_start) |
 | `client_approvals` | A client's sign-off on one week: `approved` or `changes_requested` with a note | unique (workspace, client, week_start); cascades with the client |
+| `invoices` | Invoices for one client; `number` given when issued (unique per workspace), `status` draft/sent/paid/void, totals in cents, tax in basis points | client must exist in the workspace; drafts have no number |
+| `invoice_lines` | Lines of an invoice; `kind` hours/fixed/custom, `project_id` for hours and fixed lines | cascades with the invoice |
 | `slot_comments` | Comments on someone's 10-minute slot; `kind` is `comment` or `removal_request`; requests record `resolution` (`removed` or `kept`) | indexed by (workspace, user, slot_start) |
 | `share_links` | Client links | `token_hash` unique; client or project required; dates ordered; `all_time` covers every day up to today; `token_sealed` is the token encrypted with the server key, for Copy link |
 | `share_link_access` | Link access log | outcome: viewed / password_failed / expired / revoked |
@@ -66,3 +68,11 @@ USING (hp_bypass() OR workspace_id = ANY (hp_ws()))
 ## Indexes
 
 Entries by (workspace, started_at), (user, started_at), (workspace, project); clients/projects by workspace and archive state; audit and notifications by recency.
+
+### 2.0 additions
+
+- `time_entries.invoice_id`: the invoice billing this entry. Entries on an invoice can't be edited, deleted or removed by slot until the draft is deleted or the invoice voided.
+- `time_entries.long_nudged_at`: when the person was told this timer passed 10 hours.
+- `projects.budget_alerted_pct`: the highest budget alert sent (0, 80 or 100); re-arms when usage drops below 80%.
+- `notifications.emailed_at`: set when an email copy was sent (or skipped), so each notification is emailed at most once.
+- `users.email_notifications`: whether this person wants email copies.
