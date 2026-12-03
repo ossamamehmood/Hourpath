@@ -29,7 +29,9 @@ export function Field({ label, name, hint, error, optional, className, children 
   const message = error ?? (name ? errors?.[name] : undefined);
   const describedBy = [hint ? `${id}-hint` : null, message ? `${id}-err` : null].filter(Boolean).join(" ") || undefined;
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    // content-start: next to a taller field (one with a hint), the label and
+    // control stay at the top instead of spreading out.
+    <div className={cn("grid content-start gap-1.5", className)}>
       <label htmlFor={id} className="flex items-baseline justify-between text-[13px] font-medium text-fg">
         <span>{label}</span>
         {optional && <span className="text-xs font-normal text-subtle">Optional</span>}

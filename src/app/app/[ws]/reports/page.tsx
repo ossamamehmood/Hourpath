@@ -441,8 +441,11 @@ export default async function ReportsPage({
               scope: l.project_name
                 ? `${l.client_name ?? "Project"} › ${l.project_name}`
                 : (l.client_name ?? "Client"),
-              period: `${dayLabel(l.date_from, { month: "short", day: "numeric" })} – ${dayLabel(l.date_to, { month: "short", day: "numeric" })}`,
+              period: l.all_time
+                ? "All time"
+                : `${dayLabel(l.date_from, { month: "short", day: "numeric" })} – ${dayLabel(l.date_to, { month: "short", day: "numeric" })}`,
               hasPassword: l.has_password,
+              canCopy: l.can_copy,
               extras: [l.show_screenshots && "screenshots", l.show_activity && "activity", l.show_apps && "apps"].filter((x): x is string => Boolean(x)),
               show: { members: l.show_members, descriptions: l.show_descriptions, amounts: l.show_amounts, screenshots: l.show_screenshots, activity: l.show_activity, apps: l.show_apps },
               expiresAt: l.expires_at

@@ -18,7 +18,7 @@ Postgres (Neon). Migrations: `db/migrations/*.sql`, applied in order and recorde
 | `tasks` | Tasks | project in same workspace |
 | `time_entries` | Time | see below |
 | `timesheet_approvals` | Weekly submit/approve | unique (workspace, user, week_start) |
-| `share_links` | Client links | `token_hash` unique; client or project required; dates ordered |
+| `share_links` | Client links | `token_hash` unique; client or project required; dates ordered; `all_time` covers every day up to today; `token_sealed` is the token encrypted with the server key, for Copy link |
 | `share_link_access` | Link access log | outcome: viewed / password_failed / expired / revoked |
 | `screenshots` | Encrypted captures | ≤ 600KB; mime whitelist |
 | `notifications` | In-app notifications | |

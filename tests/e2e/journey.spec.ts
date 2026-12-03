@@ -168,6 +168,26 @@ test.describe.serial("agency journey", () => {
     await expect(page.getByText(/shows .*apps/)).toBeVisible();
     await g.goto(url);
     await expect(g.getByRole("heading", { name: "Work log" })).toBeVisible();
+
+    // Copy the same link again later from the list.
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.getByRole("button", { name: "Copy the link to Acme monthly report" }).click();
+    await expect(page.getByRole("button", { name: "Copy the link to Acme monthly report" })).toHaveText("Copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+
+    // An all-time link: no dates to pick, and it says so.
+    await page.getByRole("button", { name: "New link" }).click();
+    const allDlg = page.getByRole("dialog");
+    await allDlg.getByLabel("Title").fill("Acme, everything");
+    await allDlg.getByLabel("Client", { exact: true }).selectOption({ label: "Acme Corp" });
+    await allDlg.getByRole("radio", { name: "All time" }).click();
+    await expect(allDlg.getByLabel("From")).toHaveCount(0);
+    await allDlg.getByRole("button", { name: "Create link" }).click();
+    const allUrl = await allDlg.getByLabel("Share link").inputValue();
+    await allDlg.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByText(/Acme Corp · All time/)).toBeVisible();
+    await g.goto(allUrl);
+    await expect(g.getByText(/^All time, .* to today/)).toBeVisible();
     await guest.close();
   });
 

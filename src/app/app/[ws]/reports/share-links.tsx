@@ -8,7 +8,8 @@ import { Button, SubmitButton } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Badge, EmptyState } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
-import { createShareAction, revokeShareAction, updateShareAction } from "@/app/app/actions";
+import { createShareAction, revokeShareAction, shareLinkUrlAction, updateShareAction } from "@/app/app/actions";
+import { cn } from "@/lib/cn";
 import { relative } from "@/lib/format";
 
 export type ShareLink = {
@@ -18,6 +19,8 @@ export type ShareLink = {
   scope: string;
   period: string;
   hasPassword: boolean;
+  /** The full link can be copied again (links made before December 3, 2026 can't). */
+  canCopy: boolean;
   /** Extras the client can see, e.g. ["screenshots", "activity"]. */
   extras: string[];
   show: { members: boolean; descriptions: boolean; amounts: boolean; screenshots: boolean; activity: boolean; apps: boolean };
@@ -57,6 +60,27 @@ export function ShareLinks({
   const router = useRouter();
   const { toast } = useToast();
   const [dismissed, setDismissed] = useState(false);
+  const [period, setPeriod] = useState<"range" | "all">("range");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyLink = (l: ShareLink) =>
+    start(async () => {
+      const r = await shareLinkUrlAction(slug, l.id);
+      const link = r.ok ? String(r.data?.url ?? "") : "";
+      if (!link) {
+        toast({ tone: "error", title: r.error ?? "Couldn't copy the link." });
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(link);
+        setCopiedId(l.id);
+        setTimeout(() => setCopiedId((c) => (c === l.id ? null : c)), 1800);
+        toast({ tone: "success", title: "Link copied", body: "Paste it anywhere to share the report." });
+      } catch {
+        // Clipboard blocked (e.g. an insecure context): show it instead.
+        setUrl(link);
+        setOpen(true);
+      }
+    });
   const open = manualOpen || (Boolean(sp.get("share")) && !dismissed);
   const status = (l: ShareLink) =>
     l.revokedAt ? { t: "Revoked", tone: "danger" as const } : l.expiresAt && Date.parse(l.expiresAt) < now ? { t: "Expired", tone: "warning" as const } : { t: "Active", tone: "accent" as const };
@@ -68,7 +92,7 @@ export function ShareLinks({
           <h2 className="text-[15px] font-semibold">Client links</h2>
           <p className="mt-0.5 max-w-xl text-[13px] text-muted">Read-only report pages for one client or project. Unguessable, optionally password protected, never indexed by search engines, and revocable at any time.</p>
         </div>
-        <Button size="sm" variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => { setUrl(null); setOpen(true); }}>
+        <Button size="sm" variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => { setUrl(null); setPeriod("range"); setOpen(true); }}>
           New link
         </Button>
       </div>
@@ -96,7 +120,19 @@ export function ShareLinks({
                 </span>
                 <span className="text-xs text-muted">{l.expiresAt ? `Expires ${new Date(l.expiresAt).toLocaleDateString()}` : "No expiry"}</span>
                 <Badge tone={s.tone}>{s.t}</Badge>
-                {s.t === "Active" && (
+                {s.t === "Active" && l.canCopy && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={pending}
+                    icon={copiedId === l.id ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                    onClick={() => copyLink(l)}
+                    aria-label={`Copy the link to ${l.title}`}
+                  >
+                    {copiedId === l.id ? "Copied" : "Copy link"}
+                  </Button>
+                )}
+                {s.t !== "Revoked" && (
                   <Button variant="ghost" size="sm" onClick={() => setEditing(l)} aria-label={`Edit what ${l.title} shows`}>
                     Edit
                   </Button>
@@ -122,9 +158,9 @@ export function ShareLinks({
           })}
         </ul>
       )}
-      <p className="px-5 py-3 text-xs text-subtle">For security, full links are shown once, when created. Lost a link? Revoke it and make a new one.</p>
+      <p className="px-5 py-3 text-xs text-subtle">Only people who manage client links can copy them, and links are stored encrypted. Links made before December 3, 2026 can&apos;t be copied again: revoke one and make a new one if you need it.</p>
 
-      <Dialog open={open} onClose={() => { setOpen(false); setDismissed(true); }} title={url ? "Link created" : "New client link"} description={url ? "Copy it now. It won't be shown again." : "Choose exactly what the client can see."} size="lg">
+      <Dialog open={open} onClose={() => { setOpen(false); setDismissed(true); }} title={url ? "Link created" : "New client link"} description={url ? "Anyone with this link can view the report. You can copy it again any time from the list." : "Choose exactly what the client can see."} size="lg">
         {url ? (
           <div className="grid gap-4">
             <div className="flex gap-2">
@@ -177,13 +213,37 @@ export function ShareLinks({
                   </Select>
                 )}
               </Field>
-              <Field label="From" name="dateFrom">
-                {(p) => <Input {...p} type="date" name="dateFrom" defaultValue={defaults.from} required />}
-              </Field>
-              <Field label="To" name="dateTo">
-                {(p) => <Input {...p} type="date" name="dateTo" defaultValue={defaults.to} required />}
-              </Field>
             </div>
+            <fieldset className="grid gap-3">
+              <legend className="mb-1.5 text-[13px] font-medium">Time period</legend>
+              <input type="hidden" name="period" value={period} />
+              <div className="inline-flex w-fit rounded-[10px] border border-line bg-sunken p-0.5 text-sm" role="radiogroup" aria-label="Time period">
+                {(["range", "all"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={period === v}
+                    onClick={() => setPeriod(v)}
+                    className={cn("rounded-[8px] px-3 py-1.5 transition", period === v ? "bg-raised font-medium text-fg shadow-1" : "text-muted hover:text-fg")}
+                  >
+                    {v === "range" ? "Dates" : "All time"}
+                  </button>
+                ))}
+              </div>
+              {period === "range" ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="From" name="dateFrom">
+                    {(p) => <Input {...p} type="date" name="dateFrom" defaultValue={defaults.from} required />}
+                  </Field>
+                  <Field label="To" name="dateTo">
+                    {(p) => <Input {...p} type="date" name="dateTo" defaultValue={defaults.to} required />}
+                  </Field>
+                </div>
+              ) : (
+                <p className="text-[13px] text-muted">Every day with tracked time, up to today. The report keeps growing as new time is tracked, so one link stays up to date.</p>
+              )}
+            </fieldset>
             <div className="grid gap-3 rounded-xl border border-line p-4">
               <Switch name="showMembers" defaultChecked label="Show who did the work" hint="Names only. Emails and rates are never shown." />
               <Switch name="showDescriptions" defaultChecked label="Show entry descriptions" />
@@ -210,7 +270,7 @@ export function ShareLinks({
         )}
       </Dialog>
 
-      <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} title={editing ? `What “${editing.title}” shows` : ""} description="Changes apply the next time the client opens or refreshes the link. The address stays the same." size="lg">
+      <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} title={editing ? `Edit “${editing.title}”` : ""} description="Changes apply the next time the client opens or refreshes the link. The address stays the same." size="lg">
         {editing && (
           <ActionForm
             key={editing.id}
@@ -226,6 +286,26 @@ export function ShareLinks({
               <Switch name="showAmounts" defaultChecked={editing.show.amounts} label="Show billable amounts" hint="Uses your rates." />
               <ShowExtras tracking={tracking} values={editing.show} />
             </div>
+            <Field
+              label="Expires"
+              name="expires"
+              hint={
+                editing.expiresAt
+                  ? `${Date.parse(editing.expiresAt) < now ? "Expired" : "Expires"} ${new Date(editing.expiresAt).toLocaleDateString()}. Pick a new date to extend it.`
+                  : "This link never expires."
+              }
+            >
+              {(p) => (
+                <Select {...p} name="expires" defaultValue="keep">
+                  <option value="keep">{editing.expiresAt ? "Keep the current date" : "Keep: never"}</option>
+                  <option value="7">7 days from now</option>
+                  <option value="30">30 days from now</option>
+                  <option value="90">90 days from now</option>
+                  <option value="365">A year from now</option>
+                  <option value="never">Never</option>
+                </Select>
+              )}
+            </Field>
             <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
           </ActionForm>
         )}

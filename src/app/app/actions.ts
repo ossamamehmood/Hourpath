@@ -482,8 +482,9 @@ export async function createShareAction(slug: string, _: ActionState, fd: FormDa
         title: z.string().trim().min(1, "Give the report a title.").max(120),
         clientId: optionalUuid,
         projectId: optionalUuid,
-        dateFrom: isoDate,
-        dateTo: isoDate,
+        period: z.enum(["range", "all"]),
+        dateFrom: isoDate.optional(),
+        dateTo: isoDate.optional(),
         password: z
           .string()
           .max(200)
@@ -496,14 +497,20 @@ export async function createShareAction(slug: string, _: ActionState, fd: FormDa
         title: str(fd, "title"),
         clientId: str(fd, "clientId"),
         projectId: str(fd, "projectId"),
-        dateFrom: str(fd, "dateFrom"),
-        dateTo: str(fd, "dateTo"),
+        period: str(fd, "period") === "all" ? "all" : "range",
+        dateFrom: str(fd, "dateFrom") || undefined,
+        dateTo: str(fd, "dateTo") || undefined,
         password: str(fd, "password"),
         expires: str(fd, "expires") ?? "30",
       });
+    const allTime = input.period === "all";
+    if (!allTime && (!input.dateFrom || !input.dateTo)) throw new UserError("Choose the dates, or pick All time.", input.dateFrom ? "dateTo" : "dateFrom");
     const res = await inWorkspace(slug, (tx, ctx) =>
       share.createShareLink(tx, ctx, {
         ...input,
+        allTime,
+        dateFrom: input.dateFrom ?? "",
+        dateTo: input.dateTo ?? "",
         showMembers: bool(fd, "showMembers"),
         showDescriptions: bool(fd, "showDescriptions"),
         showAmounts: bool(fd, "showAmounts"),
@@ -520,8 +527,10 @@ export async function createShareAction(slug: string, _: ActionState, fd: FormDa
 
 export async function updateShareAction(slug: string, id: string, _: ActionState, fd: FormData): Promise<ActionState> {
   return runAction(async () => {
+    const expires = z.enum(["keep", "7", "30", "90", "365", "never"]).parse(str(fd, "expires") ?? "keep");
     await inWorkspace(slug, (tx, ctx) =>
       share.updateShareLinkVisibility(tx, ctx, uuid.parse(id), {
+        expiresInDays: expires === "keep" ? undefined : expires === "never" ? null : Number(expires),
         showMembers: bool(fd, "showMembers"),
         showDescriptions: bool(fd, "showDescriptions"),
         showAmounts: bool(fd, "showAmounts"),
@@ -532,6 +541,14 @@ export async function updateShareAction(slug: string, id: string, _: ActionState
     );
     refresh(slug, "/reports");
     return done("Saved. The client sees the change next time they open or refresh the link.");
+  });
+}
+
+/** The full address of a link again, for "Copy link". */
+export async function shareLinkUrlAction(slug: string, id: string): Promise<ActionState> {
+  return runAction(async () => {
+    const token = await inWorkspace(slug, (tx, ctx) => share.revealShareToken(tx, ctx, uuid.parse(id)));
+    return done("Link copied", { url: `${appUrl()}/r/${token}` });
   });
 }
 

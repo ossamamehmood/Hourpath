@@ -2,7 +2,7 @@ import "server-only";
 import type { Tx } from "../db";
 import { hashPassword, randomToken, sha256, verifyPassword } from "../crypto";
 import { NotFoundError, UserError } from "../errors";
-import { open as unseal } from "../vault";
+import { open as unseal, seal } from "../vault";
 import { assertCan, DURATION_SQL, ENTRY_AMOUNT_SQL, type WsCtx } from "./workspace";
 import { audit } from "./audit";
 
@@ -16,6 +16,9 @@ export type ShareLinkRow = {
   project_name: string | null;
   date_from: string;
   date_to: string;
+  all_time: boolean;
+  /** False for links made before links could be copied again. */
+  can_copy: boolean;
   show_members: boolean;
   show_descriptions: boolean;
   show_amounts: boolean;
@@ -34,11 +37,19 @@ export type ShareLinkRow = {
   last_viewed_at: Date | null;
 };
 
+/**
+ * The dates a link covers. An all-time link starts at the beginning and ends
+ * today (in the workspace's time zone), so it grows as new time is tracked.
+ */
+const LINK_DATES = `CASE WHEN s.all_time THEN '2000-01-01' ELSE to_char(s.date_from,'YYYY-MM-DD') END AS date_from,
+            CASE WHEN s.all_time THEN to_char((now() AT TIME ZONE w.timezone)::date,'YYYY-MM-DD') ELSE to_char(s.date_to,'YYYY-MM-DD') END AS date_to,
+            s.all_time`;
+
 export async function listShareLinks(tx: Tx, ctx: WsCtx) {
   assertCan(ctx, "share.manage");
   return tx.q<ShareLinkRow>(
     `SELECT s.id, s.title, s.token_hint, s.client_id, c.name AS client_name, s.project_id, p.name AS project_name,
-            to_char(s.date_from,'YYYY-MM-DD') AS date_from, to_char(s.date_to,'YYYY-MM-DD') AS date_to,
+            ${LINK_DATES}, (s.token_sealed IS NOT NULL) AS can_copy,
             s.show_members, s.show_descriptions, s.show_amounts, s.show_screenshots, s.show_activity, s.show_apps,
             (s.password_hash IS NOT NULL) AS has_password,
             s.expires_at, s.revoked_at, s.created_at, u.name AS created_by_name,
@@ -47,7 +58,8 @@ export async function listShareLinks(tx: Tx, ctx: WsCtx) {
                FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS views,
             (SELECT count(*)::int FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS opens,
             (SELECT max(accessed_at) FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS last_viewed_at
-       FROM share_links s LEFT JOIN clients c ON c.id = s.client_id LEFT JOIN projects p ON p.id = s.project_id
+       FROM share_links s JOIN workspaces w ON w.id = s.workspace_id
+       LEFT JOIN clients c ON c.id = s.client_id LEFT JOIN projects p ON p.id = s.project_id
        JOIN users u ON u.id = s.created_by
       WHERE s.workspace_id = $1 ORDER BY s.revoked_at NULLS FIRST, s.created_at DESC`,
     [ctx.workspace.id],
@@ -72,6 +84,8 @@ export async function createShareLink(
     projectId?: string | null;
     dateFrom: string;
     dateTo: string;
+    /** Every day with tracked time, up to today. dateFrom/dateTo are then ignored. */
+    allTime?: boolean;
     showMembers: boolean;
     showDescriptions: boolean;
     showAmounts: boolean;
@@ -84,7 +98,7 @@ export async function createShareLink(
 ) {
   assertCan(ctx, "share.manage");
   if (!input.clientId && !input.projectId) throw new UserError("Choose a client or a project to share.", "clientId");
-  if (input.dateTo < input.dateFrom) throw new UserError("The end date must be on or after the start date.", "dateTo");
+  if (!input.allTime && input.dateTo < input.dateFrom) throw new UserError("The end date must be on or after the start date.", "dateTo");
   if (input.clientId) {
     const c = await tx.one(`SELECT 1 FROM clients WHERE id=$1 AND workspace_id=$2`, [input.clientId, ctx.workspace.id]);
     if (!c) throw new NotFoundError("Client");
@@ -95,22 +109,24 @@ export async function createShareLink(
     if (input.clientId && p.client_id !== input.clientId) throw new UserError("That project belongs to a different client.", "projectId");
   }
   const token = randomToken(32);
+  const tokenHash = sha256(token);
+  const today = new Date().toISOString().slice(0, 10);
   const row = await tx.one<{ id: string }>(
     `INSERT INTO share_links (workspace_id, title, token_hash, token_hint, client_id, project_id, date_from, date_to,
                               show_members, show_descriptions, show_amounts, password_hash, expires_at, created_by,
-                              show_screenshots, show_activity, show_apps)
+                              show_screenshots, show_activity, show_apps, all_time, token_sealed)
      VALUES ($1,$2,$3,$4,$5,$6,$7::date,$8::date,$9,$10,$11,$12,
-             CASE WHEN $13::int IS NULL THEN NULL ELSE now() + make_interval(days => $13::int) END, $14, $15, $16, $17)
+             CASE WHEN $13::int IS NULL THEN NULL ELSE now() + make_interval(days => $13::int) END, $14, $15, $16, $17, $18, $19)
      RETURNING id`,
     [
       ctx.workspace.id,
       input.title,
-      sha256(token),
+      tokenHash,
       token.slice(-4),
       input.clientId ?? null,
       input.projectId ?? null,
-      input.dateFrom,
-      input.dateTo,
+      input.allTime ? today : input.dateFrom,
+      input.allTime ? today : input.dateTo,
       input.showMembers,
       input.showDescriptions,
       input.showAmounts,
@@ -120,6 +136,8 @@ export async function createShareLink(
       Boolean(input.showScreenshots),
       Boolean(input.showActivity),
       Boolean(input.showApps),
+      Boolean(input.allTime),
+      sealToken(ctx.workspace.id, tokenHash, token),
     ],
   );
   await audit(tx, {
@@ -133,18 +151,56 @@ export async function createShareLink(
   return { id: row!.id, token };
 }
 
+const tokenAad = (workspaceId: string, tokenHash: string) => `share:${workspaceId}:${tokenHash}`;
+
+function sealToken(workspaceId: string, tokenHash: string, token: string) {
+  return seal(Buffer.from(token, "utf8"), tokenAad(workspaceId, tokenHash));
+}
+
+/**
+ * The link's token again, for "Copy link". Only for people who manage links,
+ * only for live links made since links could be copied again.
+ */
+export async function revealShareToken(tx: Tx, ctx: WsCtx, id: string) {
+  assertCan(ctx, "share.manage");
+  const row = await tx.one<{ token_hash: string; token_sealed: Buffer | Uint8Array | null; revoked_at: Date | null; expires_at: Date | null }>(
+    `SELECT token_hash, token_sealed, revoked_at, expires_at FROM share_links WHERE id = $1 AND workspace_id = $2`,
+    [id, ctx.workspace.id],
+  );
+  if (!row) throw new NotFoundError("Link");
+  if (row.revoked_at) throw new UserError("This link was revoked. Make a new one.");
+  if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) throw new UserError("This link has expired. Make a new one.");
+  if (!row.token_sealed) throw new UserError("Links made before December 3, 2026 can't be shown again. Revoke it and make a new one.");
+  const token = unseal(row.token_sealed, tokenAad(ctx.workspace.id, row.token_hash)).toString("utf8");
+  if (sha256(token) !== row.token_hash) throw new UserError("Couldn't read this link. Make a new one.");
+  return token;
+}
+
 /** Change what an existing link shows. The address, client, dates and password stay the same. */
 export async function updateShareLinkVisibility(
   tx: Tx,
   ctx: WsCtx,
   id: string,
-  input: { showMembers: boolean; showDescriptions: boolean; showAmounts: boolean; showScreenshots: boolean; showActivity: boolean; showApps: boolean },
+  input: {
+    showMembers: boolean;
+    showDescriptions: boolean;
+    showAmounts: boolean;
+    showScreenshots: boolean;
+    showActivity: boolean;
+    showApps: boolean;
+    /** Leave out to keep the current expiry; null for never; a number of days from now. Also revives an expired link. */
+    expiresInDays?: number | null;
+  },
 ) {
   assertCan(ctx, "share.manage");
+  const keep = input.expiresInDays === undefined;
   const r = await tx.q(
-    `UPDATE share_links SET show_members=$3, show_descriptions=$4, show_amounts=$5, show_screenshots=$6, show_activity=$7, show_apps=$8
+    `UPDATE share_links SET show_members=$3, show_descriptions=$4, show_amounts=$5, show_screenshots=$6, show_activity=$7, show_apps=$8,
+            expires_at = CASE WHEN $9::boolean THEN expires_at
+                              WHEN $10::int IS NULL THEN NULL
+                              ELSE now() + make_interval(days => $10::int) END
       WHERE id=$1 AND workspace_id=$2 AND revoked_at IS NULL RETURNING id`,
-    [id, ctx.workspace.id, input.showMembers, input.showDescriptions, input.showAmounts, input.showScreenshots, input.showActivity, input.showApps],
+    [id, ctx.workspace.id, input.showMembers, input.showDescriptions, input.showAmounts, input.showScreenshots, input.showActivity, input.showApps, keep, keep ? null : input.expiresInDays],
   );
   if (!r.length) throw new NotFoundError("Share link");
   await audit(tx, {
@@ -182,6 +238,7 @@ type LinkRecord = {
   project_description: string | null;
   date_from: string;
   date_to: string;
+  all_time: boolean;
   show_members: boolean;
   show_descriptions: boolean;
   show_amounts: boolean;
@@ -207,6 +264,8 @@ export type PublicReport = {
   projectDescription: string | null;
   dateFrom: string;
   dateTo: string;
+  /** "All time": dateFrom is the first day with tracked time, dateTo is today. */
+  allTime: boolean;
   currency: string;
   showMembers: boolean;
   showDescriptions: boolean;
@@ -279,7 +338,7 @@ export async function readSharedScreenshot(tx: Tx, token: string, unlocked: bool
   if (!token || token.length > 100) return null;
   const link = await tx.one<LinkRecord>(
     `SELECT s.id, s.workspace_id, w.timezone, s.client_id, s.project_id,
-            to_char(s.date_from,'YYYY-MM-DD') AS date_from, to_char(s.date_to,'YYYY-MM-DD') AS date_to,
+            ${LINK_DATES},
             s.show_screenshots, s.password_hash, s.expires_at, s.revoked_at
        FROM share_links s JOIN workspaces w ON w.id = s.workspace_id WHERE s.token_hash = $1`,
     [sha256(token)],
@@ -442,7 +501,7 @@ export async function openPublicReport(
   const link = await tx.one<LinkRecord>(
     `SELECT s.id, s.workspace_id, w.name AS workspace_name, w.timezone, w.currency, s.title, s.client_id, c.name AS client_name,
             s.project_id, p.name AS project_name, p.description AS project_description,
-            to_char(s.date_from,'YYYY-MM-DD') AS date_from, to_char(s.date_to,'YYYY-MM-DD') AS date_to,
+            ${LINK_DATES},
             s.show_members, s.show_descriptions, s.show_amounts, s.show_screenshots, s.show_activity, s.show_apps,
             s.password_hash, s.expires_at, s.revoked_at
        FROM share_links s JOIN workspaces w ON w.id = s.workspace_id
@@ -512,11 +571,14 @@ export async function openPublicReport(
   const byMember = link.show_members
     ? await tx.q<PublicReport["byMember"][number]>(`SELECT u.name, sum(${d})::float8 AS seconds ${base} GROUP BY 1 ORDER BY 2 DESC`, params)
     : [];
+  // The newest 2,000 entries, oldest first (an all-time link can hold years).
   const entries = await tx.q<PublicReport["entries"][number]>(
-    `SELECT to_char((e.started_at AT TIME ZONE w.timezone)::date,'YYYY-MM-DD') AS day,
-            ${link.show_members ? "u.name" : "NULL"} AS member, p.name AS project,
-            ${link.show_descriptions ? "nullif(e.description,'')" : "NULL"} AS description,
-            ${d}::float8 AS seconds, e.billable ${base} ORDER BY e.started_at LIMIT 2000`,
+    `SELECT day, member, project, description, seconds, billable FROM (
+       SELECT e.started_at, to_char((e.started_at AT TIME ZONE w.timezone)::date,'YYYY-MM-DD') AS day,
+              ${link.show_members ? "u.name" : "NULL"} AS member, p.name AS project,
+              ${link.show_descriptions ? "nullif(e.description,'')" : "NULL"} AS description,
+              ${d}::float8 AS seconds, e.billable ${base} ORDER BY e.started_at DESC LIMIT 2000
+     ) newest ORDER BY started_at`,
     params,
   );
   const byMonth = await tx.q<PublicReport["byMonth"][number]>(
@@ -580,8 +642,9 @@ export async function openPublicReport(
       clientName: link.client_name,
       projectName: link.project_name,
       projectDescription: link.show_descriptions ? link.project_description : null,
-      dateFrom: link.date_from,
+      dateFrom: link.all_time ? (byDay[0]?.day ?? link.date_to) : link.date_from,
       dateTo: link.date_to,
+      allTime: link.all_time,
       currency: link.currency,
       showMembers: link.show_members,
       showDescriptions: link.show_descriptions,
