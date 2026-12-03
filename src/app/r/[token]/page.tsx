@@ -187,7 +187,7 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
                 ["Time", duration(d.seconds), `${duration(d.billableSeconds)} billable`],
                 ...(r.showActivity ? [["Activity", d.activityPct === null ? "No data" : `${d.activityPct}%`, "Keyboard and mouse use"]] : []),
                 ...(r.showScreenshots ? [["Screenshots", String(d.screenshotCount), d.screenshotCount ? "Click one to enlarge" : "None this day"]] : []),
-                ...(r.showApps ? [["Top app", d.apps[0]?.name ?? "No data", d.apps[0] ? `${d.apps[0].pct}% of app time` : "From the Windows app"]] : []),
+                ...(r.showApps ? [["Top app", d.apps[0]?.name ?? "No data", d.apps[0] ? `${d.apps[0].pct}% of app time` : "From the desktop app"]] : []),
                 ["Blocks worked", String(d.slots.length), "10 minutes each"],
               ].slice(0, 4).map(([l, v, sub]) => (
                 <div key={l} className="rounded-2xl border border-line bg-raised p-4">
@@ -199,7 +199,7 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
             </div>
 
             <div className="mt-6">
-              <DaySlots token={token} slots={d.slots} timeZone={r.timeZone} showActivity={r.showActivity} showScreenshots={r.showScreenshots} />
+              <DaySlots token={token} slots={d.slots} timeZone={r.timeZone} showActivity={r.showActivity} showScreenshots={r.showScreenshots} showApps={r.showApps} />
             </div>
 
             {r.showApps && d.apps.length > 0 && (
@@ -313,7 +313,7 @@ export default async function SharedReportPage({ params, searchParams }: PagePro
           {r.showApps && r.apps.length > 0 && (
             <section className="mt-12">
               <h2 className="text-[15px] font-semibold">Apps used</h2>
-              <p className="mt-1 text-xs text-muted">Share of tracked time each app was in front, recorded by the HourPath Windows app.</p>
+              <p className="mt-1 text-xs text-muted">Share of tracked time each app was in front, recorded by the HourPath desktop app.</p>
               <ul className="mt-4 grid gap-2.5">
                 {r.apps.map((a) => (
                   <li key={a.name} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-sm sm:grid-cols-[minmax(0,12rem)_1fr_7rem]">

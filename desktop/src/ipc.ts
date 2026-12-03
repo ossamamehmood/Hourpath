@@ -28,6 +28,7 @@ export type Running = {
 
 export type View = {
   phase: "signedOut" | "waiting" | "loading" | "ready";
+  platform: "windows" | "macos" | "linux";
   version: string;
   server: string;
   user: { id: string; name: string; email: string } | null;
@@ -81,6 +82,7 @@ export const ipc = {
   dismissNotice: () => invoke<void>("dismiss_notice"),
   openWeb: (path: string) => invoke<void>("open_web", { path }),
   openReleases: () => invoke<void>("open_releases"),
+  openScreenSettings: () => invoke<void>("open_screen_settings"),
   getAutostart: () => invoke<boolean>("get_autostart"),
   setAutostart: (enabled: boolean) => invoke<boolean>("set_autostart", { enabled }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),

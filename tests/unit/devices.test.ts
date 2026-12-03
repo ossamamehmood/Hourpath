@@ -188,7 +188,7 @@ describe("desktop screenshots", () => {
     await asUser(u.id, slug, (tx, ctx) => startTimer(tx, ctx, { clientRequestId: rid() }));
     await asUser(u.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, { ...img, screenIndex: 0 }));
     await asUser(u.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, { ...img, screenIndex: 1 }));
-    await expect(asUser(u.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, { ...img, screenIndex: 1 }))).rejects.toThrow(/Too soon/);
+    await expect(asUser(u.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, { ...img, screenIndex: 1 }))).rejects.toThrow(/already has a capture/);
     const rows = await withSystem((tx) => tx.q<{ source: string; screen_index: number }>(`SELECT source, screen_index FROM screenshots WHERE user_id = $1 ORDER BY screen_index`, [u.id]));
     expect(rows).toEqual([{ source: "desktop", screen_index: 0 }, { source: "desktop", screen_index: 1 }]);
   });
@@ -206,6 +206,22 @@ describe("desktop screenshots", () => {
     expect(new Date(row!.slot_start).getTime()).toBe(slotStartOf(inside).getTime());
     await expect(asUser(u.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, { ...img, capturedAt: new Date(Date.now() - 30 * 60_000) }))).rejects.toThrow(/No tracked time/);
     await expect(asUser(u.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, { ...img, capturedAt: new Date(Date.now() - 3 * 86_400_000) }))).rejects.toThrow(/out of range/);
+  });
+});
+
+describe("one screenshot per screen per interval window", () => {
+  it("accepts captures just either side of a window boundary, refuses a second in the same window", async () => {
+    const u = await makeUser();
+    const slug = await makeWorkspace(u.id, "Win");
+    await asUser(u.id, slug, (tx, ctx) => updateWorkspace(tx, ctx, { screenshotsEnabled: true, screenshotIntervalMin: 10 }));
+    const t0 = slotStartOf(new Date(Date.now() - 3 * 3600_000));
+    await asUser(u.id, slug, (tx, ctx) => createManualEntry(tx, ctx, { startedAt: t0, endedAt: new Date(t0.getTime() + 3600_000), clientRequestId: rid() }));
+    const img = { bytes: Buffer.from("w"), mime: "image/webp" as const, width: 1920, height: 1080, source: "desktop" as const };
+    const shot = (sec: number) => asUser(u.id, slug, (tx, ctx) => storeScreenshot(tx, ctx, { ...img, capturedAt: new Date(t0.getTime() + sec * 1000) }));
+    await shot(590); // 9:59:50 in the first window
+    await shot(610); // 10:00:10, the next window: fine, 20 seconds later
+    await expect(shot(900)).rejects.toThrow(/already has a capture/); // same window as 610
+    await shot(1250); // third window
   });
 });
 

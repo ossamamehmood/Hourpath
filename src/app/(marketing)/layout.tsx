@@ -2,7 +2,6 @@ import Link from "next/link";
 import { MarketingNav } from "@/components/marketing/nav";
 import { SmoothScroll } from "@/components/marketing/smooth-scroll";
 import { Logo } from "@/components/brand/logo";
-import { DESKTOP_DIRECT_PATH } from "@/lib/desktop";
 
 const YEAR = 2026;
 
@@ -24,8 +23,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
             <Link href="/#clients" className="text-muted hover:text-fg">Client reports</Link>
             <Link href="/#pricing" className="text-muted hover:text-fg">Pricing</Link>
             <Link href="/#faq" className="text-muted hover:text-fg">FAQ</Link>
-            <a href={DESKTOP_DIRECT_PATH} download className="text-muted hover:text-fg">Download for Windows</a>
-            <Link href="/download" className="text-muted hover:text-fg">Windows app setup</Link>
+            <Link href="/download" className="text-muted hover:text-fg">Download for Windows &amp; Mac</Link>
           </nav>
           <nav aria-label="Account" className="grid content-start gap-2.5 text-[14px]">
             <p className="font-medium">Account</p>

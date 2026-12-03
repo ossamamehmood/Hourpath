@@ -24,6 +24,7 @@ export type ShareLink = {
   expiresAt: string | null;
   revokedAt: string | null;
   views: number;
+  opens: number;
   lastViewedAt: string | null;
   createdBy: string;
 };
@@ -89,8 +90,8 @@ export function ShareLinks({
                     {l.extras.length > 0 && ` · shows ${l.extras.join(", ")}`}
                   </p>
                 </div>
-                <span className="flex items-center gap-1.5 text-xs text-muted" title="Successful views">
-                  <Eye className="h-3.5 w-3.5" /> {l.views}
+                <span className="flex items-center gap-1.5 text-xs text-muted" title={`${l.views} unique ${l.views === 1 ? "visitor" : "visitors"}, opened ${l.opens} ${l.opens === 1 ? "time" : "times"}`}>
+                  <Eye className="h-3.5 w-3.5" aria-hidden /> {l.views} {l.views === 1 ? "visitor" : "visitors"}
                   {l.lastViewedAt && <span className="hidden sm:inline">· last {relative(l.lastViewedAt)}</span>}
                 </span>
                 <span className="text-xs text-muted">{l.expiresAt ? `Expires ${new Date(l.expiresAt).toLocaleDateString()}` : "No expiry"}</span>

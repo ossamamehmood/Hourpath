@@ -11,7 +11,8 @@ const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString(
 function base(): View {
   return {
     phase: "ready",
-    version: "1.0.0",
+    platform: "windows",
+    version: "1.1.0",
     server: "https://hourpath.vercel.app",
     user: { id: "u1", name: "Maya Chen", email: "maya@northwind.studio" },
     workspaces: [

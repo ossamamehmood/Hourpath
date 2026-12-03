@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.1.0 (December 3, 2026)
+
+HourPath for Mac, project billing that matches how you actually charge, and richer screenshot details.
+
+### Added
+
+- HourPath for Mac: the same app as Windows, built natively for Apple silicon and Intel (macOS 11 or later). Downloads as a disk image from `/download/mac`. Keys and clicks are counted through the system's own event counters, so no extra permission is needed beyond Screen Recording.
+- Projects can be billed by the hour or at a fixed price. A fixed-price project shows its price as the billable amount in reports, share links and the dashboard, once, however many hours were tracked.
+- "Also use this rate for time already tracked" when editing an hourly project. Setting the rate to 0 with this ticked clears the amount on past entries.
+- Opening a screenshot now shows tracked time, activity, key presses, mouse clicks and moves, and the apps used in that 10-minute block. The same details appear in share links when the link shows apps.
+- Share links count unique visitors, with total opens in the tooltip.
+
+### Changed
+
+- Screenshots now follow one rule everywhere: one capture per screen in each clock-aligned interval (4:20 to 4:30, 4:30 to 4:40 and so on), at a random moment inside it. The first one is taken a few seconds after the timer starts.
+- New workspaces keep screenshots for 90 days by default (was 30). Existing workspaces keep their setting.
+- Footer has a single "Download for Windows & Mac" link to the download page.
+
+### Fixed
+
+- A 10-minute block could end up with no screenshot because the random gap between captures sometimes stepped over it.
+
 ## 1.0.0 (December 3, 2026)
 
 HourPath 1.0: the Windows app, and the website ready for it (phases 6 and 7 of the 1.0 plan).

@@ -1,6 +1,6 @@
 name: Desktop app
 
-# Builds and tests HourPath for Windows. Every passing build on main publishes
+# Builds and tests HourPath for Windows and macOS. Every passing build on main publishes
 # the installer automatically as the release desktop-v<version> (created the
 # first time, refreshed after that), which is where the website's Download
 # button points. Publishing a release or pushing a desktop-v* tag also works.
@@ -53,7 +53,7 @@ jobs:
         run: cargo clippy --locked -- -D warnings
         working-directory: desktop/src-tauri
       - name: Build the installer
-        run: npx tauri build
+        run: npx tauri build --bundles nsis
       - name: Collect the installer
         shell: pwsh
         run: |
@@ -84,9 +84,63 @@ jobs:
           path: desktop/out/*
           retention-days: 30
 
+  macos:
+    name: Build and test on macOS
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - run: npm ci
+      - name: Rust tests (including the macOS counters, idle and window code)
+        run: cargo test --locked
+        working-directory: desktop/src-tauri
+      - name: Lint
+        run: cargo clippy --locked -- -D warnings
+        working-directory: desktop/src-tauri
+      - name: Build the disk image (Apple silicon and Intel)
+        run: npx tauri build --target universal-apple-darwin --bundles dmg
+      - name: Collect the disk image
+        run: |
+          mkdir -p out
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/HourPath-macOS.dmg
+          (cd out && shasum -a 256 HourPath-macOS.dmg > SHA256SUMS-macos.txt)
+          ls -la out
+      - name: The app opens from the disk image and keeps running
+        run: |
+          hdiutil attach out/HourPath-macOS.dmg -nobrowse -mountpoint /tmp/hp
+          cp -R /tmp/hp/HourPath.app /tmp/HourPath.app
+          hdiutil detach /tmp/hp
+          lipo -info /tmp/HourPath.app/Contents/MacOS/*
+          codesign --verify --deep /tmp/HourPath.app && echo "signature ok (ad-hoc)"
+          /tmp/HourPath.app/Contents/MacOS/hourpath-desktop --minimized &
+          PID=$!
+          sleep 12
+          kill -0 $PID || (echo "the app exited early" && exit 1)
+          kill $PID
+          echo "opened and ran for 12 seconds"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HourPath-macOS
+          path: desktop/out/*
+          retention-days: 30
+
   release:
     name: Publish to GitHub Releases
-    needs: windows
+    needs: [windows, macos]
     if: startsWith(github.ref, 'refs/tags/desktop-v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
@@ -99,6 +153,15 @@ jobs:
         with:
           name: HourPath-Windows
           path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: HourPath-macOS
+          path: out-mac
+      - name: One checksum file for both
+        run: |
+          cp out-mac/HourPath-macOS.dmg out/
+          cat out-mac/SHA256SUMS-macos.txt >> out/SHA256SUMS.txt
+          cat out/SHA256SUMS.txt
       - name: Create the release, or attach to the one just published
         env:
           GH_TOKEN: ${{ github.token }}
@@ -113,14 +176,16 @@ jobs:
           cat > notes.md <<NOTES
           HourPath for Windows ${VERSION}.
 
-          **Install:** download \`HourPath-Setup-x64.exe\` and run it. It installs for your Windows account only, no admin needed.
+          **Windows:** download \`HourPath-Setup-x64.exe\` and run it. It installs for your Windows account only, no admin needed. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
 
-          Windows may show "Windows protected your PC" because the installer isn't code-signed yet. Click **More info**, then **Run anyway**. You can check the file matches this release with \`SHA256SUMS.txt\`.
+          **Mac (Apple silicon and Intel, macOS 11 or later):** download \`HourPath-macOS.dmg\`, open it and drag HourPath to Applications. The first time, macOS says it can't check the app: open **System Settings → Privacy & Security** and click **Open Anyway**. For screenshots, allow HourPath under **Screen & System Audio Recording**.
+
+          The apps aren't code-signed by Microsoft or Apple yet, which is why those one-time steps are needed. You can check the files match this release with \`SHA256SUMS.txt\`.
           NOTES
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" out/HourPath-Setup-x64.exe out/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" out/HourPath-Setup-x64.exe out/HourPath-macOS.dmg out/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "HourPath for Windows ${VERSION}" --notes-file notes.md
           else
-            gh release create "$TAG" out/HourPath-Setup-x64.exe out/SHA256SUMS.txt --target "$GITHUB_SHA" \
+            gh release create "$TAG" out/HourPath-Setup-x64.exe out/HourPath-macOS.dmg out/SHA256SUMS.txt --target "$GITHUB_SHA" \
               --repo "$GITHUB_REPOSITORY" --title "HourPath for Windows ${VERSION}" --notes-file notes.md --latest
           fi

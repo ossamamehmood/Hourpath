@@ -89,6 +89,8 @@ export default async function ProjectPage({ params }: PageProps<"/app/[ws]/proje
                   color: p.color,
                   billable: p.billable,
                   rateCents: p.rate_cents,
+                  billingType: p.billing_type,
+                  fixedPriceCents: p.fixed_price_cents,
                   budgetMinutes: p.budget_minutes,
                   budgetCents: p.budget_cents,
                   deadline: p.deadline,
@@ -122,7 +124,7 @@ export default async function ProjectPage({ params }: PageProps<"/app/[ws]/proje
         </Panel>
         <Panel className="p-5">
           {showRates ? (
-            <Stat label="Billable value" value={money(p.billable_amount_cents, ctx.workspace.currency)} sub="Billable time × rate" />
+            <Stat label={p.billing_type === "fixed" ? "Fixed price" : "Billable value"} value={money(p.billable_amount_cents, ctx.workspace.currency)} sub={p.billing_type === "fixed" ? "Agreed price for the project" : "Billable time × rate"} />
           ) : (
             <Stat label="Billable time" value={duration(p.billable_seconds)} />
           )}

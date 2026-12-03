@@ -70,7 +70,7 @@ export function CaptureForm({ slug, w }: { slug: string; w: W }) {
         name="enabled"
         defaultChecked={w.screenshotsEnabled}
         label="Allow optional screen capture"
-        hint="The Windows app takes a screenshot of each screen at random times, about once per interval. In the browser, people choose to share their screen."
+        hint="The desktop app takes a screenshot of each screen at a random moment in every capture interval. In the browser, people choose to share their screen."
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Capture every" name="interval">
@@ -96,13 +96,13 @@ export function CaptureForm({ slug, w }: { slug: string; w: W }) {
         name="activity"
         defaultChecked={w.trackActivity}
         label="Record activity levels"
-        hint="The Windows app counts keyboard and mouse use in each 10-minute slot and shows it as a percentage. It never records which keys or what was typed."
+        hint="The desktop app counts keyboard and mouse use in each 10-minute slot and shows it as a percentage. It never records which keys or what was typed."
       />
       <Switch
         name="apps"
         defaultChecked={w.trackApps}
         label="Record which apps are used"
-        hint="The Windows app notes the app in front, so the Timeline can show time per app."
+        hint="The desktop app notes the app in front, so the Timeline can show time per app."
       />
       <Switch
         name="windowTitles"

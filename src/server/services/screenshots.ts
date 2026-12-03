@@ -13,7 +13,7 @@ export const THUMB_MAX_BYTES = 60_000;
  * Stores one browser screen capture. Accepted only when:
  *  - the workspace has capture enabled
  *  - the uploader has a timer running in this workspace and it isn't paused
- *  - the previous capture of the same screen is at least half an interval old, so a script can't flood it
+ *  - there is at most one capture per screen in each clock-aligned interval window, so a script can't flood it
  * Images are encrypted with AES-256-GCM before they reach the database.
  */
 export async function storeScreenshot(
@@ -60,17 +60,17 @@ export async function storeScreenshot(
       );
   if (!entry) throw new UserError(late ? "No tracked time at that moment." : "Captures are only saved while your timer is running.");
   if (entry.paused) throw new UserError("Captures are not saved while the timer is paused.");
-  // Captures of the same screen must be at least half an interval apart. That
-  // leaves room for the desktop app's random timing (gaps of 60-140% of the
-  // interval) while capping any client at two per interval.
-  const gap = Math.max(30, Math.floor((ctx.workspace.screenshot_interval_min * 60) / 2));
+  // One capture per screen in each interval window, aligned to the clock
+  // (with a 10-minute interval: one in 9:00-9:10, one in 9:10-9:20, ...).
+  // Apps pick a random moment inside each window, so every 10-minute block
+  // gets its screenshot and nobody can predict when.
+  const windowSecs = ctx.workspace.screenshot_interval_min * 60;
   const recent = await tx.one(
     `SELECT 1 FROM screenshots WHERE user_id = $1 AND workspace_id = $2 AND screen_index = $5
-        AND captured_at > coalesce($3::timestamptz, now()) - make_interval(secs => $4)
-        AND captured_at < coalesce($3::timestamptz, now()) + make_interval(secs => $4)`,
-    [ctx.userId, ctx.workspace.id, late, gap, screenIndex],
+        AND floor(extract(epoch FROM captured_at) / $4) = floor(extract(epoch FROM coalesce($3::timestamptz, now())) / $4)`,
+    [ctx.userId, ctx.workspace.id, late, windowSecs, screenIndex],
   );
-  if (recent) throw new UserError("Too soon since the last capture.");
+  if (recent) throw new UserError("This screen already has a capture for this interval.");
 
   const id = crypto.randomUUID();
   const sealed = seal(input.bytes, `${ctx.workspace.id}:${id}`);

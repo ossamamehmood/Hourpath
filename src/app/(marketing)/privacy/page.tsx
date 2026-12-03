@@ -12,10 +12,10 @@ export default function PrivacyPage() {
         <li>Security records: hashed IP addresses and browser type for sign-ins, client-link views and sensitive changes, kept in an activity log.</li>
         <li>Optional screenshots, only if your workspace turns them on and only while your timer runs.</li>
         <li>
-          Optional, from the Windows app only: an activity level for each 10-minute block (a count of key presses and mouse events, never which keys), the names of the apps you
+          Optional, from the Windows and Mac apps only: an activity level for each 10-minute block (a count of key presses and mouse events, never which keys), the names of the apps you
           used, and, if your workspace also allows it, their window titles. Window titles can include the titles of web pages you have open.
         </li>
-        <li>For each computer running the Windows app: its name, app version and when it last connected, so you can sign it out from Account settings.</li>
+        <li>For each computer running the desktop app: its name, app version and when it last connected, so you can sign it out from Account settings.</li>
       </ul>
       <h2>What we never collect</h2>
       <p>
@@ -25,8 +25,8 @@ export default function PrivacyPage() {
       <h2>Screenshots, activity and apps</h2>
       <p>
         All of these are off by default and switched on per workspace by its owner or an admin. Everyone in the workspace is notified when the settings change. In the browser, each
-        person shares their screen through the browser&apos;s own permission prompt, and the browser shows that sharing is active. The Windows app shows what it records before it
-        starts and takes screenshots of every screen at random times, averaging the interval the workspace sets.
+        person shares their screen through the browser&apos;s own permission prompt, and the browser shows that sharing is active. The Windows and Mac apps show what they record before they
+        start, and take a screenshot of every screen at a random moment in each capture interval the workspace sets.
       </p>
       <p>
         Screenshots are encrypted before storage, visible only to the person captured and workspace admins, and deleted automatically after the workspace&apos;s retention period. If the

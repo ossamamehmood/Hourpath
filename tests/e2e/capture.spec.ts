@@ -50,8 +50,9 @@ test("screen capture saves a real, non-blank image", async ({ page, browserName 
   await page.getByRole("button", { name: /I understand/ }).click();
   await expect(page.getByText("Screen capture is on")).toBeVisible();
 
-  // The first capture is taken a few seconds after sharing starts.
-  await expect(page.getByText(/1 saved/)).toBeVisible({ timeout: 30_000 });
+  // The first capture is taken a few seconds after sharing starts (up to
+  // about 30 seconds if sharing starts right at the end of a 10-minute block).
+  await expect(page.getByText(/1 saved/)).toBeVisible({ timeout: 45_000 });
 
   // Open it and check the pixels aren't flat black or white.
   await page.goto(`/app/${slug}/captures`);

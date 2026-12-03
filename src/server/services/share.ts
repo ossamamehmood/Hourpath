@@ -3,7 +3,7 @@ import type { Tx } from "../db";
 import { hashPassword, randomToken, sha256, verifyPassword } from "../crypto";
 import { NotFoundError, UserError } from "../errors";
 import { open as unseal } from "../vault";
-import { assertCan, DURATION_SQL, type WsCtx } from "./workspace";
+import { assertCan, DURATION_SQL, ENTRY_AMOUNT_SQL, type WsCtx } from "./workspace";
 import { audit } from "./audit";
 
 export type ShareLinkRow = {
@@ -27,7 +27,10 @@ export type ShareLinkRow = {
   revoked_at: Date | null;
   created_at: Date;
   created_by_name: string;
+  /** Unique visitors. */
   views: number;
+  /** Every time the page was opened. */
+  opens: number;
   last_viewed_at: Date | null;
 };
 
@@ -39,7 +42,10 @@ export async function listShareLinks(tx: Tx, ctx: WsCtx) {
             s.show_members, s.show_descriptions, s.show_amounts, s.show_screenshots, s.show_activity, s.show_apps,
             (s.password_hash IS NOT NULL) AS has_password,
             s.expires_at, s.revoked_at, s.created_at, u.name AS created_by_name,
-            (SELECT count(*)::int FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS views,
+            -- Unique visitors: one per browser and network (hashed), however often they reload.
+            (SELECT count(DISTINCT coalesce(a.ip_hash, '') || '|' || coalesce(a.user_agent, ''))::int
+               FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS views,
+            (SELECT count(*)::int FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS opens,
             (SELECT max(accessed_at) FROM share_link_access a WHERE a.share_link_id = s.id AND a.outcome = 'viewed') AS last_viewed_at
        FROM share_links s LEFT JOIN clients c ON c.id = s.client_id LEFT JOIN projects p ON p.id = s.project_id
        JOIN users u ON u.id = s.created_by
@@ -232,7 +238,10 @@ export type PublicSlot = {
   projectColor: string | null;
   trackedSeconds: number;
   activityPct: number | null;
+  keyboard: number | null;
+  mouse: number | null;
   topApp: string | null;
+  apps: { name: string; seconds: number }[];
   screenshots: { id: string; screen: number }[];
 };
 
@@ -346,17 +355,18 @@ async function publicDay(tx: Tx, link: LinkRecord, day: string): Promise<PublicD
   const slotKeys = slots.map((s) => [s.user_id, new Date(s.slot_start).toISOString()]);
   const users = slotKeys.map((k) => k[0]);
   const starts = slotKeys.map((k) => k[1]);
-  const activity = new Map<string, number>();
+  const activity = new Map<string, { pct: number; keys: number; mouse: number }>();
   if (link.show_activity && slots.length) {
-    const rows = await tx.q<{ user_id: string; slot_start: Date; activity_pct: number }>(
-      `SELECT a.user_id, a.slot_start, a.activity_pct FROM activity_slots a
+    const rows = await tx.q<{ user_id: string; slot_start: Date; activity_pct: number; keyboard_events: number; mouse_events: number }>(
+      `SELECT a.user_id, a.slot_start, a.activity_pct, a.keyboard_events, a.mouse_events FROM activity_slots a
          JOIN unnest($2::uuid[], $3::timestamptz[]) AS k(user_id, slot_start) ON k.user_id = a.user_id AND k.slot_start = a.slot_start
         WHERE a.workspace_id = $1 AND a.activity_pct IS NOT NULL`,
       [link.workspace_id, users, starts],
     );
-    for (const r of rows) activity.set(key(r.user_id, r.slot_start), r.activity_pct);
+    for (const r of rows) activity.set(key(r.user_id, r.slot_start), { pct: r.activity_pct, keys: r.keyboard_events, mouse: r.mouse_events });
   }
   const topApp = new Map<string, string>();
+  const slotApps = new Map<string, { name: string; seconds: number }[]>();
   let apps: PublicDay["apps"] = [];
   if (link.show_apps && slots.length) {
     const rows = await tx.q<{ user_id: string; slot_start: Date; app_name: string; seconds: number }>(
@@ -369,6 +379,7 @@ async function publicDay(tx: Tx, link: LinkRecord, day: string): Promise<PublicD
     const total = new Map<string, number>();
     for (const r of rows) {
       const k = key(r.user_id, r.slot_start);
+      slotApps.set(k, [...(slotApps.get(k) ?? []), { name: r.app_name, seconds: r.seconds }]);
       if ((best.get(k) ?? -1) < r.seconds) {
         best.set(k, r.seconds);
         topApp.set(k, r.app_name);
@@ -390,8 +401,11 @@ async function publicDay(tx: Tx, link: LinkRecord, day: string): Promise<PublicD
       project: s.project,
       projectColor: s.color,
       trackedSeconds: s.tracked,
-      activityPct: activity.get(k) ?? null,
+      activityPct: activity.get(k)?.pct ?? null,
+      keyboard: activity.get(k)?.keys ?? null,
+      mouse: activity.get(k)?.mouse ?? null,
       topApp: topApp.get(k) ?? null,
+      apps: (slotApps.get(k) ?? []).sort((x, y) => y.seconds - x.seconds),
       screenshots: shots.get(k) ?? [],
     };
   });
@@ -460,9 +474,16 @@ export async function openPublicReport(
 
   const totals = await tx.one<PublicReport["totals"]>(
     `SELECT coalesce(sum(${d}),0)::float8 AS seconds, coalesce(sum(${d}) FILTER (WHERE e.billable),0)::float8 AS billable_seconds,
-            coalesce(sum(${d}/3600.0*coalesce(e.rate_cents,0)) FILTER (WHERE e.billable),0)::float8 AS amount_cents ${base}`,
+            coalesce(sum(${ENTRY_AMOUNT_SQL("e", "p")}),0)::float8 AS amount_cents ${base}`,
     params,
   );
+  // Fixed-price projects in this report count once, at their price.
+  const fixed = await tx.one<{ cents: number }>(
+    `SELECT coalesce(sum(fixed_price_cents), 0)::float8 AS cents FROM projects
+      WHERE billing_type = 'fixed' AND id IN (SELECT DISTINCT e.project_id ${base} AND e.billable)`,
+    params,
+  );
+  totals!.amount_cents += fixed?.cents ?? 0;
   const byDay = await tx.q<PublicReport["byDay"][number]>(
     `SELECT to_char((e.started_at AT TIME ZONE w.timezone)::date,'YYYY-MM-DD') AS day, sum(${d})::float8 AS seconds,
             coalesce(sum(${d}) FILTER (WHERE e.billable),0)::float8 AS billable_seconds ${base} GROUP BY 1 ORDER BY 1`,
