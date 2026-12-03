@@ -98,12 +98,14 @@ pub fn pick_in_window(from_ms: i64, window_ms: i64, r: f64) -> i64 {
 
 /// The first capture after the timer starts: a few seconds in, so the
 /// current block is covered (unless the window is about to end).
-pub fn first_capture_at(now_ms: i64, window_ms: i64, rng: &mut impl Rng) -> i64 {
+pub fn first_capture_at(now_ms: i64, window_ms: i64) -> i64 {
     let end = now_ms.div_euclid(window_ms) * window_ms + window_ms;
     if end - now_ms > 23_000 {
         now_ms + 3_000
     } else {
-        pick_in_window(end, window_ms, rng.gen())
+        // Too close to the edge: take it just after the next window opens,
+        // so the start of the session isn't left waiting for minutes.
+        end + 8_000
     }
 }
 
@@ -156,7 +158,7 @@ mod tests {
         for interval in [1i64, 5, 10, 30] {
             let w = interval * 60_000;
             let start = Utc.with_ymd_and_hms(2026, 12, 2, 23, 5, 17).unwrap().timestamp_millis();
-            let mut t = first_capture_at(start, w, &mut rng);
+            let mut t = first_capture_at(start, w);
             assert_eq!(t, start + 3_000, "first capture comes soon after start");
             for _ in 0..500 {
                 let next = next_capture_after(t, w, &mut rng);
@@ -169,7 +171,8 @@ mod tests {
         }
         // Started 10 seconds before a window ends: the first capture moves to the next window.
         let late = Utc.with_ymd_and_hms(2026, 12, 2, 23, 19, 50).unwrap().timestamp_millis();
-        let f = first_capture_at(late, 600_000, &mut rng);
+        let f = first_capture_at(late, 600_000);
         assert_eq!(f.div_euclid(600_000), late.div_euclid(600_000) + 1);
+        assert!(f - late <= 20_000, "and still within seconds of starting");
     }
 }

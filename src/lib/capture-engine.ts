@@ -155,13 +155,13 @@ export class CaptureEngine {
 
   /**
    * Calls onTick a few seconds after sharing starts (so the current window is
-   * covered), then once in every following clock-aligned interval window
+   * covered, or just after the next one opens if this one is nearly over), then once in every following clock-aligned interval window
    * (9:10-9:20, 9:20-9:30, ...) at a random moment. Runs in a worker so
    * background tabs keep the pace. Matches the server's one-per-window rule.
    */
   schedule(intervalMs: number, onTick: () => void) {
     this.unschedule();
-    const src = `const pick=(${pickInWindow.toString()});let t;onmessage=e=>{clearTimeout(t);if(e.data.stop)return;const w=e.data.window;const run=(at)=>{t=setTimeout(()=>{postMessage(0);run(pick(Math.floor(at/w)*w+w,w,Math.random()))},Math.max(0,at-Date.now()))};const now=Date.now(),end=Math.floor(now/w)*w+w;run(end-now>23000?now+3000:pick(end,w,Math.random()))}`;
+    const src = `const pick=(${pickInWindow.toString()});let t;onmessage=e=>{clearTimeout(t);if(e.data.stop)return;const w=e.data.window;const run=(at)=>{t=setTimeout(()=>{postMessage(0);run(pick(Math.floor(at/w)*w+w,w,Math.random()))},Math.max(0,at-Date.now()))};const now=Date.now(),end=Math.floor(now/w)*w+w;run(end-now>23000?now+3000:end+8000)}`;
     this.workerUrl = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
     this.worker = new Worker(this.workerUrl);
     this.worker.onmessage = () => onTick();

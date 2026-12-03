@@ -521,7 +521,7 @@ impl Engine {
                         let now_ms = now.timestamp_millis();
                         let at_ms = |ms: i64| DateTime::<Utc>::from_timestamp_millis(ms).unwrap_or(now);
                         match i.next_shot {
-                            None => i.next_shot = Some(at_ms(first_capture_at(now_ms, w, &mut rng))),
+                            None => i.next_shot = Some(at_ms(first_capture_at(now_ms, w))),
                             Some(t) if now >= t => {
                                 i.next_shot = Some(at_ms(next_capture_after(now_ms, w, &mut rng)));
                                 capture = Some((r.workspace_slug.clone(), p.clone()));
