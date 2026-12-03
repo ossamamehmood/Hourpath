@@ -13,11 +13,14 @@ beforeAll(async () => {
   await setupDb();
 });
 
-const y = new Date();
-y.setUTCDate(y.getUTCDate() - 1);
-const at = (h: number, m = 0) => new Date(Date.UTC(y.getUTCFullYear(), y.getUTCMonth(), y.getUTCDate(), h, m));
-const day = at(0).toISOString().slice(0, 10);
-const dayRange = { from: at(0), to: new Date(at(0).getTime() + 86_400_000) };
+// The morning below starts on a whole hour 6 to 10 hours ago, so its captures
+// are always inside the server's 24-hour upload window, and it never crosses
+// midnight. at(9, 0) is that hour; at(10, 5) is an hour and 5 minutes later.
+const morning = new Date(Math.floor((Date.now() - 6 * 3600_000) / 3600_000) * 3600_000);
+if (morning.getUTCHours() > 20) morning.setUTCHours(morning.getUTCHours() - 4);
+const at = (h: number, m = 0) => new Date(morning.getTime() + ((h - 9) * 60 + m) * 60_000);
+const day = morning.toISOString().slice(0, 10);
+const dayRange = { from: new Date(morning.getTime() - 9 * 3600_000), to: new Date(morning.getTime() + 15 * 3600_000) };
 const base = { color: "signal", billable: true, budgetMinutes: null, budgetCents: null, deadline: null, visibility: "workspace" as const };
 const img = { bytes: Buffer.from("fake-webp-bytes-for-test"), mime: "image/webp" as const, width: 1920, height: 1080, source: "desktop" as const };
 
@@ -84,11 +87,12 @@ describe("client portal scope", () => {
   it("rebuilds slots from the client's time only, with only their screenshots", async () => {
     const s = await setup();
     const view = await asUser(s.viewerA.id, s.slug, (tx, ctx) => listSlots(tx, ctx, { userId: s.member.id, ...dayRange }));
-    expect(view.slots.map((x) => [x.slotStart.slice(11, 16), x.trackedSeconds])).toEqual([
-      ["09:00", 600],
-      ["09:10", 600],
-      ["09:20", 600],
-      ["10:00", 300],
+    const hm = (h: number, m: number) => at(h, m).toISOString();
+    expect(view.slots.map((x) => [x.slotStart, x.trackedSeconds])).toEqual([
+      [hm(9, 0), 600],
+      [hm(9, 10), 600],
+      [hm(9, 20), 600],
+      [hm(10, 0), 300],
     ]);
     expect(view.canDelete).toBe(false);
     const shots = view.slots.flatMap((x) => x.screenshots.map((sh) => sh.id));
@@ -98,7 +102,7 @@ describe("client portal scope", () => {
     await expect(asUser(s.viewerA.id, s.slug, (tx, ctx) => readScreenshot(tx, ctx, s.shotB))).rejects.toThrow(/doesn't exist/);
     // Bolt's viewer sees the other half and nothing of Acme's.
     const viewB = await asUser(s.viewerB.id, s.slug, (tx, ctx) => listSlots(tx, ctx, { userId: s.member.id, ...dayRange }));
-    expect(viewB.slots.map((x) => x.slotStart.slice(11, 16))).toEqual(["09:30", "09:40", "09:50", "10:00"]);
+    expect(viewB.slots.map((x) => x.slotStart)).toEqual([at(9, 30), at(9, 40), at(9, 50), at(10, 0)].map((d) => d.toISOString()));
     await expect(asUser(s.viewerB.id, s.slug, (tx, ctx) => readScreenshot(tx, ctx, s.shotA))).rejects.toThrow(/doesn't exist/);
   });
 
