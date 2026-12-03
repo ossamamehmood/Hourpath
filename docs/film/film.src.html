@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HourPath film</title>
+<style>
+/*__FONTS__*/
+:root{
+  --ink-0:#ffffff;--ink-25:#fbfbf8;--ink-50:#f5f5f0;--ink-100:#ecece5;--ink-150:#e2e2da;--ink-200:#d4d5cc;--ink-300:#b9bab0;
+  --ink-400:#93958b;--ink-500:#6d6f66;--ink-600:#4d4f48;--ink-700:#34362f;--ink-800:#22241f;--ink-900:#131411;--ink-950:#0b0c0a;
+  --lime:#c3ea3b;--lime-300:#e0fd8c;--lime-400:#d3f65e;--lime-600:#9fc41d;--lime-700:#6e8a10;--lime-800:#4f630c;
+  --tide:#2bb5a4;--amber:#f2b23e;--coral:#e4613d;--blue:#3b7be8;--violet:#9a5fd6;--olive:#7fa313;--ochre:#d48a1c;
+  --line:rgba(11,12,10,.09);--line-strong:rgba(11,12,10,.16);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#0b0c0a;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:var(--ink-50);
+  font-family:Geist,system-ui,sans-serif;color:var(--ink-950);-webkit-font-smoothing:antialiased;transform-origin:0 0}
+#bgc{position:absolute;inset:0;width:1920px;height:1080px}
+.layer{position:absolute;inset:0;will-change:transform,opacity,filter}
+.cam{position:absolute;inset:0;transform-origin:960px 540px}
+.abs{position:absolute}
+.nowrap{white-space:nowrap}
+.bric{font-family:Bricolage,Geist,sans-serif;font-variation-settings:"opsz" 96}
+.mono{font-family:GeistMono,ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.title{position:absolute;left:960px;top:540px;transform:translate(-50%,-50%);font-family:Bricolage,sans-serif;
+  font-variation-settings:"opsz" 96;font-weight:620;font-size:46px;letter-spacing:-.045em;white-space:nowrap;line-height:1.1}
+.w{display:inline-block;overflow:hidden;vertical-align:bottom;padding-bottom:.08em;margin-bottom:-.08em}
+.wi{display:inline-block}
+.mark{background-image:linear-gradient(var(--lime),var(--lime));background-repeat:no-repeat;background-position:0 62%;
+  background-size:0% 46%;padding:0 .06em;margin:0 -.06em;border-radius:.08em}
+.card{background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 1px 2px rgba(11,12,10,.04),0 14px 40px -18px rgba(11,12,10,.18)}
+.pill{display:inline-flex;align-items:center;gap:10px;border-radius:999px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.eyebrow{font-family:GeistMono,monospace;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-500)}
+.cursor{position:absolute;left:0;top:0;width:34px;height:34px;z-index:50;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
+.ripple{position:absolute;border-radius:50%;border:2px solid var(--ink-950);pointer-events:none}
+.bar{height:10px;border-radius:999px;background:var(--ink-100);overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:999px;background:var(--olive)}
+#path{position:absolute;inset:0;pointer-events:none;z-index:40}
+/* Preview chrome */
+#ui{position:fixed;left:0;right:0;bottom:0;padding:10px 16px;background:#111;color:#ddd;font:13px Geist,sans-serif;display:flex;gap:12px;align-items:center;z-index:99}
+#ui input{flex:1}
+body.render #ui{display:none}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bgc" width="1920" height="1080"></canvas>
+
+  <!-- A: Every agency runs on hours. -->
+  <div class="layer" id="A"><div class="cam" id="Acam">
+    <div class="abs mono nowrap" id="Aclock" style="left:960px;top:452px;transform:translateX(-50%);font-size:30px;color:var(--ink-500)">08:58</div>
+    <div class="title" id="Atitle"></div>
+  </div></div>
+
+  <!-- B: hours slipping away -->
+  <div class="layer" id="B"><div class="cam" id="Bcam"><div id="Bchips"></div>
+    <div class="title" id="Btitle" style="font-size:40px"></div>
+  </div></div>
+
+  <!-- C: brand -->
+  <div class="layer" id="C"><div class="cam" id="Ccam">
+    <svg id="Clogo" class="abs" viewBox="0 0 32 32" width="200" height="200" style="left:612px;top:330px;overflow:visible" fill="none">
+      <path id="Cstem" d="M9 4.75V27.25" stroke="#0b0c0a" stroke-width="3.5" stroke-linecap="round"/>
+      <path id="Carch" d="M9 17.25c0-4.4 3.2-7.25 7.25-7.25s7 2.85 7 7.25v2.5" stroke="#0b0c0a" stroke-width="3.5" stroke-linecap="round"/>
+      <circle id="Cnode" cx="23.25" cy="25.75" r="2.75" fill="#c3ea3b"/>
+    </svg>
+    <div class="abs bric nowrap" id="Cword" style="left:818px;top:362px;font-size:156px;font-weight:650;letter-spacing:-.05em;line-height:1">hourpath</div>
+    <div class="title" id="Ctag" style="top:640px;font-size:52px;font-weight:560;color:var(--ink-800)"></div>
+  </div></div>
+
+  <!-- D: timer -->
+  <div class="layer" id="Dt"><div class="cam" id="Dtcam"><div class="title" id="Dtitle"></div></div></div>
+  <div class="layer" id="D"><div class="cam" id="Dcam">
+    <div class="abs" id="Dweek" style="left:210px;top:610px;width:1500px;height:300px"></div>
+    <div class="abs card" id="Dbar" style="left:210px;top:420px;width:1500px;height:120px;border-radius:26px;display:flex;align-items:center;padding:0 22px 0 34px;gap:18px">
+      <div class="nowrap" id="Dinput" style="flex:1;font-size:30px;color:var(--ink-400)">What are you working on?</div>
+      <div class="pill nowrap" id="Dproj" style="height:62px;padding:0 22px;font-size:24px;color:var(--ink-600);border:1px solid transparent">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" id="Dfolder"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span class="dot" id="Dpdot" style="display:none;background:var(--blue)"></span><span id="Dptext">No project</span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+      </div>
+      <div style="width:62px;height:62px;border-radius:16px;background:rgba(195,234,59,.28);display:grid;place-items:center;color:var(--lime-800)">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5v11"/></svg>
+      </div>
+      <div class="mono nowrap" id="Dclock" style="font-size:40px;letter-spacing:-.02em;color:var(--ink-400);width:180px;text-align:right">0:00:00</div>
+      <div class="pill nowrap" id="Dbtn" style="height:74px;padding:0 34px;font-size:26px;font-weight:600;background:var(--lime);color:var(--ink-950)">
+        <svg id="Dplay" width="24" height="24" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>
+        <svg id="Dstop" width="22" height="22" viewBox="0 0 24 24" style="display:none"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor"/></svg>
+        <span id="Dbtnt">Start</span>
+      </div>
+    </div>
+    <div class="abs card" id="Dmenu" style="left:1010px;top:556px;width:470px;padding:10px;border-radius:20px;transform-origin:50% 0"></div>
+  </div></div>
+
+  <!-- E: budgets -->
+  <div class="layer" id="Et"><div class="cam" id="Etcam"><div class="title" id="Etitle"></div></div></div>
+  <div class="layer" id="E"><div class="cam" id="Ecam">
+    <div class="abs card" id="Eform" style="left:560px;top:250px;width:800px;padding:40px 44px">
+      <div style="font-size:22px;font-weight:600;margin-bottom:18px">How this project is billed</div>
+      <div id="Eseg" style="position:relative;display:inline-flex;border:1px solid var(--line);background:var(--ink-100);border-radius:16px;padding:5px;font-size:24px">
+        <div id="Eknob" class="abs" style="top:5px;left:5px;height:calc(100% - 10px);width:200px;border-radius:12px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)"></div>
+        <div id="Eopt1" style="position:relative;padding:12px 26px">Hourly rate</div>
+        <div id="Eopt2" style="position:relative;padding:12px 26px">Fixed price</div>
+      </div>
+      <div style="margin-top:30px;font-size:20px;font-weight:600" id="Eflabel">Hourly rate (USD)</div>
+      <div id="Efield" style="margin-top:12px;height:76px;border:1px solid var(--line-strong);border-radius:16px;display:flex;align-items:center;padding:0 24px;font-size:30px" class="mono"></div>
+      <div style="margin-top:12px;font-size:18px;color:var(--ink-500)" id="Ehint">Overrides personal and workspace rates.</div>
+    </div>
+    <div class="abs" id="Ecards" style="left:160px;top:1180px;width:1600px;display:grid;grid-template-columns:repeat(3,1fr);gap:28px"></div>
+  </div></div>
+
+  <!-- F: proof -->
+  <div class="layer" id="Ft"><div class="cam" id="Ftcam"><div class="title" id="Ftitle"></div></div></div>
+  <div class="layer" id="F"><div class="cam" id="Fcam">
+    <div class="abs card" id="Fpanel" style="left:110px;top:170px;width:1700px;padding:34px 36px 40px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <div><div class="eyebrow">Timeline</div><div class="bric" style="font-size:44px;font-weight:620;letter-spacing:-.04em;margin-top:6px">Tuesday</div></div>
+        <div style="display:flex;gap:44px" id="Fstats"></div>
+      </div>
+      <div style="margin-top:34px;display:flex;gap:20px">
+        <div class="mono" style="width:70px;font-size:17px;color:var(--ink-500);padding-top:8px">9 AM</div>
+        <div id="Fslots" style="flex:1;display:grid;grid-template-columns:repeat(6,1fr);gap:16px"></div>
+      </div>
+    </div>
+    <div class="abs card" id="Fapp" style="left:1260px;top:150px;width:520px;padding:26px 28px;border-radius:26px"></div>
+    <div class="abs card" id="Fset" style="left:560px;top:760px;width:800px;padding:26px 32px;display:flex;align-items:center;gap:24px"></div>
+  </div></div>
+
+  <!-- G: share -->
+  <div class="layer" id="G"><div class="cam" id="Gcam">
+    <div class="abs card" id="Grow" style="left:260px;top:430px;width:1400px;height:150px;display:flex;align-items:center;padding:0 40px;gap:26px"></div>
+    <div class="abs card" id="Gtoast" style="left:760px;top:640px;width:400px;height:70px;border-radius:18px;display:flex;align-items:center;gap:14px;padding:0 24px;font-size:22px;font-weight:600"></div>
+    <div class="abs" id="Gpage" style="left:160px;top:1200px;width:1600px;height:1000px;border-radius:28px;background:var(--ink-50);border:1px solid var(--line-strong);box-shadow:0 40px 90px -40px rgba(0,0,0,.35);overflow:hidden"></div>
+  </div></div>
+
+  <!-- H: no spreadsheets -->
+  <div class="layer" id="H"><canvas id="Hgrid" width="1920" height="1080" class="abs" style="left:0;top:0"></canvas><div class="cam" id="Hcam">
+    <div class="title" id="Htitle1" style="font-size:118px;font-weight:640;letter-spacing:-.055em"></div>
+    <div class="title" id="Htitle2" style="font-size:118px;font-weight:640;letter-spacing:-.055em"></div>
+  </div></div>
+
+  <!-- I: closer -->
+  <div class="layer" id="I"><div class="cam" id="Icam">
+    <svg class="abs" viewBox="0 0 32 32" width="170" height="170" style="left:648px;top:300px;overflow:visible" fill="none">
+      <path id="Istem" d="M9 4.75V27.25" stroke="#0b0c0a" stroke-width="3.5" stroke-linecap="round"/>
+      <path id="Iarch" d="M9 17.25c0-4.4 3.2-7.25 7.25-7.25s7 2.85 7 7.25v2.5" stroke="#0b0c0a" stroke-width="3.5" stroke-linecap="round"/>
+      <circle id="Inode" cx="23.25" cy="25.75" r="2.75" fill="#c3ea3b"/>
+    </svg>
+    <div class="abs bric nowrap" id="Iword" style="left:822px;top:328px;font-size:132px;font-weight:650;letter-spacing:-.05em;line-height:1">hourpath</div>
+    <div class="title" id="Itag" style="top:600px;font-size:72px;font-weight:620;letter-spacing:-.05em"></div>
+    <div class="abs nowrap" id="Isub" style="left:960px;top:690px;transform:translateX(-50%);font-size:26px;color:var(--ink-600)">Time tracking for agencies and studios.</div>
+  </div></div>
+
+  <svg id="path" viewBox="0 0 1920 1080"><path id="pathLine" fill="none" stroke="#c3ea3b" stroke-width="10" stroke-linecap="round"/><circle id="pathHead" r="13" fill="#c3ea3b"/></svg>
+
+  <svg class="cursor" id="cursor" viewBox="0 0 24 24"><path d="M5 2.5v17.2l4.3-4.1 2.9 6.6 3-1.3-2.9-6.5h6z" fill="#0b0c0a" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  <div class="ripple" id="ripple"></div>
+</div>
+<div id="ui"><button id="pp">Play</button><input id="scrub" type="range" min="0" max="54" step="0.01" value="0"><span id="tl">0.00</span></div>
+
+<script>
+/*
+ BEAT SHEET (seconds) ............................................ sound
+ 0.0  A  canvas, mono clock 08:58 -> 09:00                          soft pad in, clock ticks
+ 0.8  A  "Every agency runs on hours." words rise, push in            VO0
+ 3.2  B  work moments float in as chips (calls, fixes, threads)      VO1 3.6, airy plucks
+ 6.0  B  chips lose their times and slip away out of frame            soft whoosh
+ 7.4  B  "Where did the hours go?"                                    riser 8.4 -> 9.9
+ 9.4  C  lime path sweeps in and becomes the h; node lands; wordmark  VO2 9.9, pop + chord lift
+11.4  C  "Every hour has a path." highlight on path                    kick/hats enter 12.6
+12.6  D  "Start a timer from anywhere."                               VO3 13.0
+14.6  D  timer bar: type "Homepage wireframes", pick project, Start    key ticks, clicks
+18.2  D  pull back: the block lands in today's column                  whoosh
+20.1  E  "Hourly or fixed price."                                     VO4 20.5
+21.9  E  billing switch flips to Fixed price, price typed              clicks, ticks
+23.6  E  camera glides to budgets filling live; one crosses 90%        soft alert tone 25.6
+28.0  F  "Proof of progress."                                         VO5 28.4
+29.6  F  10-minute slots fill with screenshots, activity, apps         ticks per slot
+32.8  F  desktop app (Windows and Mac) slides in                       whoosh
+34.6  F  "Allow screenshots" switch turns on                           click
+36.8  G  client link row, Copy link clicked, toast                     VO6 37.5, click + chime
+38.9  G  glide down to the client's report, day by day                 whoosh
+43.2  H  "No spreadsheets." then "No guesswork."                       VO7 43.6, breakdown
+46.0  I  path sweeps, logo draws, "Every hour has a path."             VO8 46.6, full chord, bell
+49.0  I  "Time tracking for agencies and studios." hold to 54          music resolves
+*/
+window.VIDEO = { w: 1920, h: 1080, duration: 54 };
+const $ = id => document.getElementById(id);
+
+// ---------- helpers ----------
+function spring(t, w = 14, z = 0.82) { if (t <= 0) return 0; if (z >= 1) return 1 - Math.exp(-w * t) * (1 + w * t); const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)); }
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = x => (x = clamp(x), x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const out = x => (x = clamp(x), 1 - Math.pow(1 - x, 4));          // smooth deceleration (site's expo-ish ease)
+const lerp = (a, b, k) => a + (b - a) * k;
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const kf = keys => t => { if (t <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) { const [a, va] = keys[i - 1], [b, vb, e = ease] = keys[i]; if (t <= b) return lerp(va, vb, e((t - a) / (b - a))); } return keys[keys.length - 1][1]; };
+const rng = s => () => (s = (s + 0x6D2B79F5) | 0, s = Math.imul(s ^ (s >>> 15), 1 | s), s ^= s + Math.imul(s ^ (s >>> 7), 61 | s), ((s ^ (s >>> 14)) >>> 0) / 4294967296);
+const pad2 = n => String(Math.floor(n)).padStart(2, '0');
+const clock = s => `${Math.floor(s / 3600)}:${pad2((s % 3600) / 60)}:${pad2(s % 60)}`;
+
+// Layer visibility: fade in at a, out at b, with a soft blur on the way out.
+function vis(el, t, a, b, fin = 0.35, fout = 0.4) {
+  const o = Math.min(seg(t, a, a + fin), 1 - seg(t, b - fout, b));
+  el.style.opacity = o.toFixed(3);
+  el.style.display = o <= 0.001 ? 'none' : 'block';
+  const bl = (1 - seg(t, b - fout, b)) < 1 ? seg(t, b - fout, b) * 8 : (seg(t, a, a + fin) < 1 ? (1 - seg(t, a, a + fin)) * 6 : 0);
+  el.style.filter = bl > 0.05 ? `blur(${bl.toFixed(2)}px)` : 'none';
+  return o > 0.001;
+}
+function cam(el, s, x = 0, y = 0) { el.style.transform = `translate(${x}px,${y}px) scale(${s})`; }
+
+// Title lines: words rise into place like the site's hero; optional lime highlight sweeps behind one phrase.
+function buildTitle(el, text, markFrom = -1) {
+  el.innerHTML = text.split(' ').map((w, i) => `<span class="w"><span class="wi${i >= markFrom && markFrom >= 0 ? ' mark' : ''}">${w}</span></span>`).join(' ');
+  return { words: [...el.querySelectorAll('.wi')], marks: [...el.querySelectorAll('.mark')] };
+}
+function titleAt(tl, t, t0, markAt = 1e9) {
+  tl.words.forEach((w, i) => { const p = out(seg(t, t0 + i * 0.075, t0 + i * 0.075 + 0.8)); w.style.transform = `translateY(${((1 - p) * 108).toFixed(2)}%)`; });
+  const n = tl.marks.length;
+  tl.marks.forEach((m, i) => { const p = out(seg(t, markAt + i * 0.12, markAt + i * 0.12 + 0.5)); m.style.backgroundSize = `${(p * 100).toFixed(1)}% 46%`; });
+}
+
+// Cursor with a press dip and a ripple.
+const C = $('cursor'), R = $('ripple');
+function cursorAt(x, y, visible, pressT = -9, t = 0) {
+  C.style.display = visible ? 'block' : 'none';
+  const dip = pressT > -5 ? 1 - 0.12 * Math.sin(Math.PI * seg(t, pressT, pressT + 0.18)) : 1;
+  C.style.transform = `translate(${x - 6}px,${y - 4}px) scale(${dip})`;
+  const rp = seg(t, pressT, pressT + 0.5);
+  if (visible && rp > 0 && rp < 1) { const r = 10 + 40 * out(rp); R.style.display = 'block'; Object.assign(R.style, { left: x - r + 'px', top: y - r + 'px', width: 2 * r + 'px', height: 2 * r + 'px', opacity: (0.45 * (1 - rp)).toFixed(3) }); }
+  else R.style.display = 'none';
+}
+
+// ---------- background: soft paper with a faint warm light, drawn once ----------
+(function bg() {
+  const g = $('bgc').getContext('2d');
+  g.fillStyle = '#f5f5f0'; g.fillRect(0, 0, 1920, 1080);
+  const r = g.createRadialGradient(1500, -100, 50, 1500, -100, 1300); r.addColorStop(0, 'rgba(224,253,140,.28)'); r.addColorStop(1, 'rgba(224,253,140,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 1920, 1080);
+  const r2 = g.createRadialGradient(200, 1200, 50, 200, 1200, 1100); r2.addColorStop(0, 'rgba(159,231,221,.20)'); r2.addColorStop(1, 'rgba(159,231,221,0)');
+  g.fillStyle = r2; g.fillRect(0, 0, 1920, 1080);
+  const rand = rng(7), img = g.getImageData(0, 0, 1920, 1080), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (rand() - .5) * 9; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  g.putImageData(img, 0, 0);
+})();
+
+// ---------- the lime path: one continuous line that carries the viewer between scenes ----------
+const P = $('pathLine'), PH = $('pathHead');
+const PATHS = [
+  // [start, end, d] : the line draws in over the first half and leaves over the second
+  [9.25, 10.2, 'M -80 820 C 260 820 420 520 668 500'],
+  [45.8, 46.75, 'M 2000 820 C 1500 820 1100 470 696 445'],
+];
+function pathAt(t) {
+  let shown = false;
+  for (const [a, b, d] of PATHS) {
+    if (t < a || t > b + 0.6) continue;
+    shown = true;
+    if (P.getAttribute('d') !== d) P.setAttribute('d', d);
+    const L = P.getTotalLength(), head = out(seg(t, a, b)), tail = ease(seg(t, a + 0.45, b + 0.55));
+    // draw only the stretch between the tail and the head
+    P.style.strokeDasharray = `0 ${tail * L} ${(head - tail) * L} ${L}`;
+    P.style.strokeDashoffset = '0';
+    const pt = P.getPointAtLength(head * L);
+    PH.setAttribute('cx', pt.x); PH.setAttribute('cy', pt.y);
+    PH.style.opacity = head >= 0.999 ? 0 : 1;
+  }
+  $('path').style.display = shown ? 'block' : 'none';
+}
+
+// ---------- A ----------
+const tA = buildTitle($('Atitle'), 'Every agency runs on hours.', 4);
+const AcamS = kf([[0.6, 1], [3.35, 1.85, x => 1 - Math.pow(1 - x, 2)]]);
+function seekA(t) {
+  if (!vis($('A'), t, -1, 3.35, 0.01, 0.4)) return;
+  const mm = Math.floor(lerp(58, 60, out(seg(t, 0.1, 0.8))));
+  $('Aclock').textContent = mm >= 60 ? '09:00' : `08:${mm}`;
+  $('Aclock').style.opacity = (1 - seg(t, 1.8, 2.4)).toFixed(3);
+  titleAt(tA, t, 0.8, 1.75);
+  cam($('Acam'), AcamS(t));
+}
+
+// ---------- B ----------
+const CHIPS = [
+  ['Client call', '0:42', 'var(--blue)'], ['Quick fix on staging', '0:18', 'var(--coral)'], ['Slack thread', '0:09', 'var(--violet)'],
+  ['Revisions, round 3', '1:05', 'var(--ochre)'], ['Inbox', '0:27', 'var(--ink-400)'], ['Standup', '0:15', 'var(--tide)'],
+  ['Design review', '0:50', 'var(--olive)'], ['Proposal draft', '0:36', 'var(--blue)'], ['Figma comments', '0:21', 'var(--violet)'],
+  ['Hand-off notes', '0:12', 'var(--ochre)'], ['Bug report', '0:31', 'var(--coral)'], ['Calendar shuffle', '0:07', 'var(--tide)'],
+];
+const rB = rng(21);
+const chipData = CHIPS.map((c, i) => {
+  const ang = (i / CHIPS.length) * Math.PI * 2 + rB() * 0.5, rad = 300 + rB() * 230;
+  return { c, x: 960 + Math.cos(ang) * rad * 1.45, y: 540 + Math.sin(ang) * rad * 0.82, z: 0.75 + rB() * 0.6, d: rB(), dir: ang };
+});
+$('Bchips').innerHTML = chipData.map(({ c }, i) => `<div class="abs card pill nowrap" id="chip${i}" style="left:0;top:0;height:64px;padding:0 24px 0 20px;font-size:23px;border-radius:999px">
+  <span class="dot" style="background:${c[2]}"></span><span>${c[0]}</span><span class="mono" style="color:var(--ink-500);margin-left:6px" id="chipt${i}">${c[1]}</span></div>`).join('');
+const tB = buildTitle($('Btitle'), 'Where did the hours go?', 4);
+function seekB(t) {
+  if (!vis($('B'), t, 3.15, 9.7, 0.4, 0.45)) return;
+  chipData.forEach((d, i) => {
+    const el = $('chip' + i), tin = 3.3 + i * 0.12, tout = 5.9 + d.d * 1.6;
+    const pin = out(seg(t, tin, tin + 0.9)), pout = ease(seg(t, tout, tout + 1.6));
+    const drift = (t - 3.2) * 14 * d.z;
+    const x = d.x + Math.cos(d.dir) * (drift + pout * 420), y = d.y + Math.sin(d.dir) * (drift + pout * 260) + (1 - pin) * 40 + pout * 120;
+    const s = (0.82 + 0.3 * d.z) * (1 - 0.2 * pout);
+    el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) scale(${s.toFixed(3)}) rotate(${(pout * (d.d - .5) * 24).toFixed(2)}deg)`;
+    el.style.opacity = (pin * (1 - pout)).toFixed(3);
+    const bl = Math.abs(d.z - 1.05) * 3 + pout * 6;
+    el.style.filter = bl > 0.4 ? `blur(${bl.toFixed(1)}px)` : 'none';
+    $('chipt' + i).textContent = seg(t, tout - 0.3, tout) > 0 ? '–:––' : d.c[1];
+  });
+  titleAt(tB, t, 7.3, 8.1);
+  $('Btitle').style.opacity = seg(t, 7.2, 7.4).toFixed(3);
+  cam($('Bcam'), kf([[3.2, 1.08], [9.7, 1.0]])(t) * kf([[7.2, 1], [9.7, 1.25]])(t));
+}
+
+// ---------- C ----------
+const tC = buildTitle($('Ctag'), 'Every hour has a path.', 4);
+function dash(el, p) { const L = el.getTotalLength(); el.style.strokeDasharray = L; el.style.strokeDashoffset = (L * (1 - p)).toFixed(3); }
+function seekC(t) {
+  if (!vis($('C'), t, 9.6, 12.85, 0.25, 0.45)) return;
+  dash($('Cstem'), out(seg(t, 9.95, 10.45)));
+  dash($('Carch'), out(seg(t, 10.2, 10.85)));
+  const n = spring(t - 10.8, 16, 0.55);
+  $('Cnode').setAttribute('r', (2.75 * Math.max(0, n)).toFixed(3));
+  const w = out(seg(t, 10.85, 11.6));
+  $('Cword').style.opacity = w.toFixed(3);
+  $('Cword').style.transform = `translateX(${((1 - w) * -40).toFixed(1)}px)`;
+  $('Cword').style.clipPath = `inset(0 ${((1 - w) * 100).toFixed(1)}% 0 0)`;
+  titleAt(tC, t, 11.35, 11.95);
+  cam($('Ccam'), kf([[9.6, 1.06], [12.85, 0.96]])(t));
+}
+
+// ---------- D ----------
+const tD = buildTitle($('Dtitle'), 'Start a timer from anywhere.', 4);
+const PROJECTS = [['Website rebuild', 'Harbor & Pine', 'var(--blue)'], ['Brand refresh', 'Harbor & Pine', 'var(--olive)'], ['Packaging line', 'Lumen Coffee Co.', 'var(--ochre)'], ['Spring catalogue', 'Fieldnote Press', 'var(--coral)']];
+$('Dmenu').innerHTML = PROJECTS.map((p, i) => `<div id="Dm${i}" style="display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:12px;font-size:22px"><span class="dot" style="background:${p[2]}"></span><b style="font-weight:550">${p[0]}</b><span style="color:var(--ink-500)">${p[1]}</span></div>`).join('');
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const BLOCKS = [[[0, 1.6, 'var(--olive)'], [1.8, 3.0, 'var(--ochre)']], [[0.2, 2.2, 'var(--blue)'], [2.4, 3.4, 'var(--violet)']], [[0, 2.8, 'var(--tide)']], [[0.4, 1.4, 'var(--coral)'], [1.6, 3.2, 'var(--olive)']], []];
+$('Dweek').innerHTML = `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:18px;height:100%">${DAYS.map((d, i) => `<div class="card" style="position:relative;border-radius:18px;padding:18px 18px;${i === 4 ? 'outline:2px solid var(--lime);outline-offset:-2px' : ''}">
+  <div class="mono" style="font-size:17px;color:var(--ink-500)">${d}${i === 4 ? ' · today' : ''}</div>
+  ${BLOCKS[i].map(b => `<div style="position:absolute;left:18px;right:18px;top:${58 + b[0] * 58}px;height:${(b[1] - b[0]) * 58 - 8}px;border-radius:10px;background:${b[2]};opacity:.85"></div>`).join('')}
+  ${i === 4 ? `<div id="Dnew" style="position:absolute;left:18px;right:18px;top:58px;border-radius:10px;background:var(--blue);color:#fff;padding:10px 14px;font-size:17px;overflow:hidden;white-space:nowrap"><b style="font-weight:600">Homepage wireframes</b><br><span style="opacity:.85">Website rebuild</span></div>` : ''}
+</div>`).join('')}</div>`;
+const typed = 'Homepage wireframes';
+// camera for the UI moment
+const Ds = kf([[14.5, 1.75], [15.8, 1.75], [16.3, 1.45], [17.2, 1.45], [17.6, 1.6], [18.2, 1.6], [19.3, 1.05, x => out(x)], [20.3, 1.02]]);
+const Dx = kf([[14.5, 640], [15.8, 380], [16.3, -180], [17.2, -180], [17.6, -760], [18.2, -760], [19.3, 0, x => out(x)]]);
+const Dy = kf([[14.5, 40], [16.0, 40], [16.3, 10], [17.2, 10], [17.6, 40], [18.2, 40], [19.3, -131, x => out(x)]]);
+function seekD(t) {
+  if (vis($('Dt'), t, 12.55, 14.85, 0.3, 0.45)) { titleAt(tD, t, 12.7, 13.75); cam($('Dtcam'), kf([[12.6, 1], [14.85, 1.95, x => 1 - Math.pow(1 - x, 2)]])(t)); }
+  if (!vis($('D'), t, 14.5, 20.3, 0.35, 0.45)) return;
+  const n = Math.floor(clamp((t - 14.95) * 25, 0, typed.length));
+  const caret = (t > 14.6 && t < 16.0 && Math.floor(t * 2.2) % 2 === 0) ? '<span style="display:inline-block;width:3px;height:34px;background:var(--ink-950);vertical-align:-6px;margin-left:2px"></span>' : '';
+  $('Dinput').innerHTML = n > 0 ? `<span style="color:var(--ink-950)">${typed.slice(0, n)}</span>${caret}` : `What are you working on?${caret}`;
+  const picked = t >= 17.1;
+  $('Dpdot').style.display = picked ? 'inline-block' : 'none';
+  $('Dfolder').style.display = picked ? 'none' : 'inline';
+  $('Dptext').innerHTML = picked ? `<span style="color:var(--ink-950)">Website rebuild</span><span style="color:var(--ink-500)"> · Harbor & Pine</span>` : 'No project';
+  $('Dproj').style.borderColor = t > 16.35 && t < 17.1 ? 'var(--line-strong)' : 'transparent';
+  $('Dproj').style.background = t > 16.1 && t < 17.1 ? 'var(--ink-100)' : 'transparent';
+  const mo = out(seg(t, 16.45, 16.75)) * (1 - seg(t, 17.15, 17.35));
+  $('Dmenu').style.opacity = mo.toFixed(3); $('Dmenu').style.display = mo > 0.01 ? 'block' : 'none';
+  $('Dmenu').style.transform = `translateY(${((1 - mo) * -12).toFixed(1)}px) scale(${(0.97 + 0.03 * mo).toFixed(3)})`;
+  $('Dm0').style.background = t > 16.85 ? 'var(--ink-100)' : 'transparent';
+  const running = t >= 17.85;
+  $('Dbtn').style.background = running ? 'var(--ink-950)' : 'var(--lime)';
+  $('Dbtn').style.color = running ? '#fff' : 'var(--ink-950)';
+  $('Dplay').style.display = running ? 'none' : 'inline'; $('Dstop').style.display = running ? 'inline' : 'none';
+  $('Dbtnt').textContent = running ? 'Stop' : 'Start';
+  $('Dbar').style.borderColor = running ? 'rgba(195,234,59,.9)' : 'var(--line)';
+  $('Dbar').style.boxShadow = running ? '0 0 0 4px rgba(195,234,59,.25),0 14px 40px -18px rgba(11,12,10,.18)' : '';
+  const el = running ? Math.floor((t - 17.85) * 1) : 0;
+  $('Dclock').textContent = clock(el); $('Dclock').style.color = running ? 'var(--ink-950)' : 'var(--ink-400)';
+  // the new block lands in today's column
+  const land = out(seg(t, 18.75, 19.5));
+  $('Dnew').style.height = (lerp(0, 118, land)).toFixed(1) + 'px';
+  $('Dnew').style.opacity = seg(t, 18.7, 18.9).toFixed(3);
+  $('Dweek').style.opacity = seg(t, 18.3, 18.9).toFixed(3);
+  cam($('Dcam'), Ds(t), Dx(t), Dy(t));
+  // cursor path (screen coordinates computed through the camera)
+  const toScreen = (x, y) => { const s = Ds(t); return [960 + (x - 960) * s + Dx(t), 540 + (y - 540) * s + Dy(t)]; };
+  let cx, cy, press = -9;
+  const pts = [[15.9, 1060, 520], [16.35, 1180, 482], [16.8, 1150, 610], [17.05, 1150, 600], [17.55, 1600, 520], [17.8, 1620, 482]];
+  const k = kf(pts.map(p => [p[0], p[1]])), k2 = kf(pts.map(p => [p[0], p[2]]));
+  [cx, cy] = toScreen(k(t), k2(t));
+  if (t > 16.35 && t < 16.8) press = 16.35; else if (t > 17.05 && t < 17.6) press = 17.05; else if (t > 17.8) press = 17.8;
+  cursorAt(cx, cy, t > 15.9 && t < 18.6, press, t);
+}
+
+// ---------- E ----------
+const tE = buildTitle($('Etitle'), 'Hourly or fixed price.', 2);
+const CARDS = [['Brand refresh', 'Harbor & Pine', 'var(--olive)', 61.4, 120], ['Website rebuild', 'Harbor & Pine', 'var(--blue)', 41.2, 220], ['Social launch kit', 'Lumen Coffee Co.', 'var(--tide)', 37.4, 40]];
+$('Ecards').innerHTML = CARDS.map((c, i) => `<div class="card" style="padding:34px 34px 38px;border-radius:24px">
+  <div style="display:flex;align-items:center;gap:12px;font-size:26px;font-weight:600"><span class="dot" style="background:${c[2]};width:14px;height:14px"></span>${c[0]}
+    <span id="Ebadge${i}" class="mono" style="margin-left:auto;font-size:16px;font-weight:500;padding:6px 12px;border-radius:999px;background:rgba(242,178,62,.18);color:#8a5a06;opacity:0">90% of budget</span></div>
+  <div style="font-size:19px;color:var(--ink-500);margin-top:6px">${c[1]}</div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:34px">
+    <span class="mono" id="Eh${i}" style="font-size:34px;letter-spacing:-.02em">0h</span><span style="font-size:18px;color:var(--ink-500)">of ${c[4]}h budget</span></div>
+  <div class="bar" style="margin-top:16px;height:12px"><i id="Eb${i}" style="width:0%"></i></div>
+</div>`).join('');
+const Es = kf([[21.9, 1.3], [23.3, 1.3], [24.3, 1.12, x => out(x)], [27.0, 1.12], [28.2, 1.06]]);
+const Ey = kf([[21.9, 40], [23.3, 40], [24.3, -879, x => out(x)], [28.2, -900]]);
+function seekE(t) {
+  if (vis($('Et'), t, 20.05, 22.1, 0.3, 0.45)) { titleAt(tE, t, 20.2, 20.95); cam($('Etcam'), kf([[20.1, 1], [22.1, 1.95, x => 1 - Math.pow(1 - x, 2)]])(t)); }
+  if (!vis($('E'), t, 21.8, 28.25, 0.35, 0.45)) return;
+  const fixed = out(seg(t, 22.45, 22.85));
+  const o1 = $('Eopt1'), o2 = $('Eopt2');
+  $('Eknob').style.left = '0px';
+  $('Eknob').style.width = lerp(o1.offsetWidth, o2.offsetWidth, fixed) + 'px';
+  $('Eknob').style.transform = `translateX(${lerp(o1.offsetLeft, o2.offsetLeft, fixed)}px)`;
+  $('Eopt1').style.color = fixed > .5 ? 'var(--ink-500)' : 'var(--ink-950)'; $('Eopt2').style.color = fixed > .5 ? 'var(--ink-950)' : 'var(--ink-500)';
+  $('Eflabel').textContent = fixed > .5 ? 'Fixed price (USD)' : 'Hourly rate (USD)';
+  $('Ehint').textContent = fixed > .5 ? 'Reports and client links show this amount, whatever the hours.' : 'Overrides personal and workspace rates.';
+  const price = '2,500', n = Math.floor(clamp((t - 22.95) * 14, 0, price.length));
+  $('Efield').innerHTML = `<span style="color:var(--ink-500)">$</span>&nbsp;${fixed > .5 ? price.slice(0, n) : '85'}${t > 22.9 && t < 23.6 && Math.floor(t * 2.2) % 2 === 0 ? '<span style="display:inline-block;width:3px;height:34px;background:var(--ink-950);margin-left:3px;vertical-align:-5px"></span>' : ''}`;
+  CARDS.forEach((c, i) => {
+    const p = ease(seg(t, 24.2 + i * 0.25, 26.6 + i * 0.25)), h = c[3] * p, pct = h / c[4];
+    $('Eh' + i).textContent = `${Math.floor(h)}h ${pad2((h % 1) * 60)}m`;
+    $('Eb' + i).style.width = (pct * 100).toFixed(2) + '%';
+    const over = pct >= 0.9;
+    $('Eb' + i).style.background = over ? 'var(--amber)' : c[2];
+    const bp = over ? spring(t - (24.2 + i * 0.25 + 2.4 * 0.72), 18, 0.6) : 0;
+    $('Ebadge' + i).style.opacity = clamp(bp).toFixed(3);
+    $('Ebadge' + i).style.transform = `scale(${(0.8 + 0.2 * bp).toFixed(3)})`;
+  });
+  $('Ecards').style.top = '1200px';
+  cam($('Ecam'), Es(t), 0, Ey(t));
+  const toScreen = (x, y) => [960 + (x - 960) * Es(t), 540 + (y - 540) * Es(t) + Ey(t)];
+  const [cx, cy] = toScreen(kf([[21.9, 1060], [22.35, 975]])(t), kf([[21.9, 560], [22.35, 395]])(t));
+  cursorAt(cx, cy, t > 21.95 && t < 23.2, t > 22.4 ? 22.4 : -9, t);
+}
+
+// ---------- F ----------
+const tF = buildTitle($('Ftitle'), 'Proof of progress.', 2);
+const SLOTS = [['9:00', 72, 'Figma'], ['9:10', 81, 'Figma'], ['9:20', 64, 'Visual Studio Code'], ['9:30', 88, 'Visual Studio Code'], ['9:40', 47, 'Slack'], ['9:50', 76, 'Figma']];
+function thumb(i) {
+  const rr = rng(100 + i), cols = ['#3b7be8', '#c3ea3b', '#2bb5a4', '#e4613d', '#9a5fd6'], dark = SLOTS[i][2].includes('Code');
+  let s = `<svg viewBox="0 0 160 100" width="100%" style="display:block;border-radius:12px;background:${dark ? '#1b1d19' : '#f3f3ee'}">`;
+  s += `<rect x="0" y="0" width="160" height="10" fill="${dark ? '#26281f' : '#e6e6de'}"/>`;
+  if (dark) for (let k = 0; k < 9; k++) s += `<rect x="${10 + (k % 3) * 6}" y="${18 + k * 8}" width="${30 + rr() * 90}" height="3.5" rx="1.7" fill="${cols[k % 5]}" opacity=".75"/>`;
+  else { s += `<rect x="8" y="16" width="34" height="76" rx="4" fill="#fff"/>`; for (let k = 0; k < 4; k++) s += `<rect x="50" y="${16 + k * 19}" width="${40 + rr() * 60}" height="14" rx="4" fill="${cols[(i + k) % 5]}" opacity=".8"/>`; }
+  return s + '</svg>';
+}
+$('Fslots').innerHTML = SLOTS.map((s, i) => `<div id="Fs${i}" class="card" style="border-radius:18px;padding:12px;box-shadow:none">
+  ${thumb(i)}<div style="margin-top:12px;font-size:17px;font-weight:550" class="nowrap">${s[0]} to ${i === 5 ? '10:00' : SLOTS[i + 1][0]} AM</div>
+  <div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:15px;color:var(--ink-600)" class="nowrap"><span class="dot" style="width:9px;height:9px;background:var(--blue)"></span>Website rebuild</div>
+  <div style="display:flex;align-items:center;gap:10px;margin-top:10px"><div class="bar" style="flex:1;height:7px"><i id="Fa${i}" style="width:0;background:${s[1] > 60 ? 'var(--olive)' : 'var(--ochre)'}"></i></div><span class="mono" style="font-size:14px;color:var(--ink-500)" id="Fp${i}">0%</span></div>
+  <div style="margin-top:10px;font-size:14px;color:var(--ink-500)" class="nowrap">${s[2]}</div></div>`).join('');
+$('Fstats').innerHTML = [['Tracked', 'Ft1'], ['Activity', 'Ft2'], ['Top app', 'Ft3']].map(([l, id]) => `<div><div class="eyebrow">${l}</div><div class="bric" id="${id}" style="font-size:38px;font-weight:620;letter-spacing:-.03em;margin-top:6px">–</div></div>`).join('');
+$('Fapp').innerHTML = `<div style="display:flex;align-items:center;gap:12px"><svg viewBox="0 0 32 32" width="36" height="36" fill="none"><path d="M9 4.75V27.25" stroke="#0b0c0a" stroke-width="3.5" stroke-linecap="round"/><path d="M9 17.25c0-4.4 3.2-7.25 7.25-7.25s7 2.85 7 7.25v2.5" stroke="#0b0c0a" stroke-width="3.5" stroke-linecap="round"/><circle cx="23.25" cy="25.75" r="2.75" fill="#c3ea3b"/></svg>
+  <span class="bric" style="font-size:30px;font-weight:650;letter-spacing:-.045em">hourpath</span><span style="margin-left:auto;font-size:16px;color:var(--ink-500);display:flex;align-items:center;gap:8px"><span class="dot" style="width:9px;height:9px;background:var(--tide)"></span>Connected</span></div>
+  <div style="margin-top:22px;border:1px solid var(--line);border-radius:20px;padding:20px 22px"><div style="display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600"><span class="dot" style="width:10px;height:10px;background:var(--blue)"></span>Website rebuild</div>
+  <div style="font-size:16px;color:var(--ink-500);margin-top:4px">Homepage wireframes</div><div class="bric mono" id="Fclk" style="font-size:62px;font-weight:600;letter-spacing:-.03em;margin-top:12px">0:47:13</div>
+  <div style="display:flex;gap:6px;margin-top:12px">${Array.from({ length: 10 }, (_, k) => `<span style="flex:1;height:7px;border-radius:9px;background:${k < 4 ? 'var(--lime)' : 'var(--ink-100)'}"></span>`).join('')}</div></div>
+  <div style="margin-top:18px;display:grid;gap:12px;font-size:17px;color:var(--ink-700)">
+   <div style="display:flex;gap:10px;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--olive)" stroke-width="2"><path d="M3 7h3l2-3h8l2 3h3v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>Screenshots, one every 10 minutes</div>
+   <div style="display:flex;gap:10px;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--olive)" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Activity level, counts of keys and clicks</div></div>
+  <div style="display:flex;gap:10px;margin-top:20px">${['Windows', 'Mac'].map(x => `<span class="pill" style="padding:8px 16px;border:1px solid var(--line-strong);font-size:16px;font-weight:550">${x}</span>`).join('')}</div>`;
+$('Fset').innerHTML = `<div style="flex:1"><div style="font-size:24px;font-weight:600">Allow screenshots</div><div style="font-size:18px;color:var(--ink-500);margin-top:4px">Off until your workspace turns it on. Everyone sees what's recorded.</div></div>
+  <div id="Fsw" style="position:relative;width:86px;height:48px;border-radius:999px;background:var(--ink-200)"><div id="Fknob" style="position:absolute;top:5px;left:5px;width:38px;height:38px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)"></div></div>`;
+const Fs = kf([[29.6, 1.42], [32.6, 1.42], [33.5, 0.9, x => out(x)], [34.4, 0.9], [35.1, 0.98], [36.9, 0.95]]);
+const Fx = kf([[29.6, 300], [32.6, -240], [33.5, -30, x => out(x)], [36.9, -30]]);
+const Fy = kf([[29.6, 120], [32.6, 120], [33.5, 60, x => out(x)], [34.4, 60], [35.1, 0], [36.9, -10]]);
+function seekF(t) {
+  if (vis($('Ft'), t, 27.95, 29.85, 0.3, 0.45)) { titleAt(tF, t, 28.1, 28.8); cam($('Ftcam'), kf([[28.0, 1], [29.85, 1.95, x => 1 - Math.pow(1 - x, 2)]])(t)); }
+  if (!vis($('F'), t, 29.55, 36.95, 0.35, 0.45)) return;
+  let filled = 0;
+  SLOTS.forEach((s, i) => {
+    const a = 29.85 + i * 0.45, p = out(seg(t, a, a + 0.5));
+    if (p > 0) filled = i + 1;
+    $('Fs' + i).style.opacity = (0.25 + 0.75 * p).toFixed(3);
+    $('Fs' + i).style.transform = `translateY(${((1 - p) * 18).toFixed(1)}px)`;
+    $('Fs' + i).style.borderStyle = p > 0 ? 'solid' : 'dashed';
+    const ap = out(seg(t, a + 0.2, a + 0.8));
+    $('Fa' + i).style.width = (s[1] * ap).toFixed(1) + '%'; $('Fp' + i).textContent = Math.round(s[1] * ap) + '%';
+  });
+  $('Ft1').textContent = `${filled * 10}m`;
+  $('Ft2').textContent = filled ? Math.round(SLOTS.slice(0, filled).reduce((n, s) => n + s[1], 0) / filled) + '%' : '–';
+  $('Ft3').textContent = filled ? 'Figma' : '–';
+  const ap = out(seg(t, 32.75, 33.5));
+  $('Fapp').style.opacity = ap.toFixed(3); $('Fapp').style.transform = `translateX(${((1 - ap) * 80).toFixed(1)}px)`;
+  $('Fapp').style.display = ap > 0.01 ? 'block' : 'none';
+  $('Fclk').textContent = clock(47 * 60 + 13 + Math.max(0, Math.floor(t - 33)));
+  const sp = out(seg(t, 34.3, 34.8));
+  $('Fset').style.opacity = sp.toFixed(3); $('Fset').style.transform = `translateY(${((1 - sp) * 30).toFixed(1)}px)`;
+  $('Fset').style.display = sp > 0.01 ? 'flex' : 'none';
+  const on = out(seg(t, 35.35, 35.6));
+  $('Fsw').style.background = on > .5 ? 'var(--lime)' : 'var(--ink-200)';
+  $('Fknob').style.transform = `translateX(${(on * 38).toFixed(1)}px)`;
+  cam($('Fcam'), Fs(t), Fx(t), Fy(t));
+  const toScreen = (x, y) => [960 + (x - 960) * Fs(t) + Fx(t), 540 + (y - 540) * Fs(t) + Fy(t)];
+  const [cx, cy] = toScreen(kf([[34.7, 1150], [35.25, 1288]])(t), kf([[34.7, 930], [35.25, 818]])(t));
+  cursorAt(cx, cy, t > 34.7 && t < 36.4, t > 35.3 ? 35.3 : -9, t);
+}
+
+// ---------- G ----------
+$('Grow').innerHTML = `<div style="flex:1;min-width:0"><div style="font-size:30px;font-weight:600">Harbor & Pine: progress report</div>
+  <div style="font-size:20px;color:var(--ink-500);margin-top:6px">Harbor & Pine · All time · shows screenshots, activity, apps</div></div>
+  <span class="pill" style="padding:8px 16px;background:rgba(195,234,59,.35);color:var(--lime-800);font-size:18px;font-weight:600">Active</span>
+  <div id="Gbtn" class="pill nowrap" style="height:66px;padding:0 28px;border:1px solid var(--line-strong);font-size:22px;font-weight:600;background:#fff">
+   <svg id="Gico1" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg>
+   <svg id="Gico2" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="display:none"><path d="m5 12 5 5 9-10"/></svg><span id="Gbt">Copy link</span></div>`;
+$('Gtoast').innerHTML = `<span style="width:30px;height:30px;border-radius:50%;background:var(--lime);display:grid;place-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b0c0a" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg></span>Link copied`;
+const DAYCARDS = [['Mon', 6.2, 71], ['Tue', 7.8, 66], ['Wed', 5.4, 62], ['Thu', 8.1, 74], ['Fri', 6.9, 68]];
+$('Gpage').innerHTML = `<div style="height:56px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 22px">${['#e4613d', '#f2b23e', '#7fa313'].map(c => `<span class="dot" style="background:${c};opacity:.55"></span>`).join('')}
+   <div style="margin-left:24px;flex:1;max-width:520px;height:34px;border-radius:10px;background:var(--ink-100);display:flex;align-items:center;gap:8px;padding:0 14px;font-size:15px;color:var(--ink-500)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Read-only report</div></div>
+  <div style="padding:46px 70px">
+   <div style="display:flex;justify-content:space-between;align-items:center"><span style="display:flex;align-items:center;gap:10px"><svg viewBox="0 0 32 32" width="34" height="34" fill="none"><path d="M9 4.75V27.25" stroke="#0b0c0a" stroke-width="3.5" stroke-linecap="round"/><path d="M9 17.25c0-4.4 3.2-7.25 7.25-7.25s7 2.85 7 7.25v2.5" stroke="#0b0c0a" stroke-width="3.5" stroke-linecap="round"/><circle cx="23.25" cy="25.75" r="2.75" fill="#c3ea3b"/></svg><span class="bric" style="font-size:26px;font-weight:650;letter-spacing:-.045em">hourpath</span></span><span class="eyebrow">Read-only report</span></div>
+   <div class="eyebrow" style="margin-top:46px">Northwind Studio · Harbor & Pine</div>
+   <div class="bric" style="font-size:72px;font-weight:620;letter-spacing:-.05em;margin-top:12px">Harbor & Pine: progress report</div>
+   <div style="margin-top:34px;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line-strong);border-radius:22px;overflow:hidden;background:#fff">${[['Total time', 'Gt0'], ['Billable', 'Gt1'], ['Days worked', 'Gt2'], ['Average activity', 'Gt3']].map(([l, id], i) => `<div style="padding:24px 28px;${i ? 'border-left:1px solid var(--line)' : ''}"><div class="eyebrow">${l}</div><div class="bric" id="${id}" style="font-size:40px;font-weight:620;letter-spacing:-.03em;margin-top:8px">0</div></div>`).join('')}</div>
+   <div style="margin-top:34px;display:inline-flex;border:1px solid var(--line);background:var(--ink-100);border-radius:14px;padding:5px;font-size:19px"><span style="background:#fff;border-radius:10px;padding:9px 18px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.1)">Day by day</span><span style="padding:9px 18px;color:var(--ink-600)">By week</span><span style="padding:9px 18px;color:var(--ink-600)">By month</span></div>
+   <div style="margin-top:24px;display:grid;grid-template-columns:repeat(5,1fr);gap:18px">${DAYCARDS.map((d, i) => `<div id="Gd${i}" class="card" style="border-radius:18px;padding:18px 20px;box-shadow:none;${i === 3 ? 'outline:2px solid var(--ink-950);outline-offset:-2px' : ''}"><div style="font-size:16px;color:var(--ink-600)">${d[0]}</div><div class="bric" style="font-size:30px;font-weight:620;margin-top:4px">${d[1].toFixed(1)}h</div><div class="bar" style="height:7px;margin-top:10px"><i id="Gdb${i}" style="width:0"></i></div><div style="font-size:14px;color:var(--ink-500);margin-top:8px">${d[2]}% active</div></div>`).join('')}</div>
+   <div style="margin-top:26px;display:grid;grid-template-columns:repeat(6,1fr);gap:16px">${[0, 1, 2, 3, 4, 5].map(i => `<div id="Gs${i}" style="border-radius:14px;overflow:hidden;border:1px solid var(--line)">${thumb(i)}</div>`).join('')}</div>
+  </div>`;
+const Gs = kf([[36.8, 1.15], [38.4, 1.15], [39.4, 0.72, x => out(x)], [43.3, 0.76]]);
+const Gx = kf([[36.8, -150], [38.4, -150], [39.4, 0, x => out(x)]]);
+const Gy = kf([[36.8, 30], [38.4, 30], [39.4, -734, x => out(x)], [41.2, -734], [43.3, -900]]);
+function seekG(t) {
+  if (!vis($('G'), t, 36.75, 43.35, 0.35, 0.45)) return;
+  const copied = t >= 37.95;
+  $('Gbt').textContent = copied ? 'Copied' : 'Copy link';
+  $('Gico1').style.display = copied ? 'none' : 'inline'; $('Gico2').style.display = copied ? 'inline' : 'none';
+  $('Gbtn').style.background = t > 37.7 && t < 38.6 ? 'var(--ink-100)' : '#fff';
+  const tp = spring(t - 38.0, 16, 0.85) * (1 - seg(t, 38.9, 39.2));
+  $('Gtoast').style.opacity = clamp(tp).toFixed(3); $('Gtoast').style.transform = `translateY(${((1 - tp) * 24).toFixed(1)}px)`;
+  $('Gtoast').style.display = tp > 0.01 ? 'flex' : 'none';
+  const totals = out(seg(t, 39.4, 40.6));
+  $('Gt0').textContent = `${Math.floor(34.4 * totals)}h ${pad2((34.4 * totals % 1) * 60)}m`; $('Gt1').textContent = `${Math.floor(31.9 * totals)}h ${pad2((31.9 * totals % 1) * 60)}m`;
+  $('Gt2').textContent = Math.round(5 * totals); $('Gt3').textContent = Math.round(68 * totals) + '%';
+  DAYCARDS.forEach((d, i) => { const p = out(seg(t, 39.9 + i * 0.15, 40.7 + i * 0.15)); $('Gdb' + i).style.width = (d[2] * p).toFixed(1) + '%'; $('Gd' + i).style.opacity = (0.3 + 0.7 * out(seg(t, 39.6 + i * 0.12, 40.1 + i * 0.12))).toFixed(3); });
+  [0, 1, 2, 3, 4, 5].forEach(i => { const p = out(seg(t, 41.4 + i * 0.12, 41.9 + i * 0.12)); $('Gs' + i).style.opacity = p.toFixed(3); $('Gs' + i).style.transform = `translateY(${((1 - p) * 16).toFixed(1)}px)`; });
+  $('Gpage').style.top = '1060px';
+  const pg = out(seg(t, 38.5, 39.4));
+  $('Grow').style.opacity = (1 - pg * 0.65).toFixed(3);
+  cam($('Gcam'), Gs(t), Gx(t), Gy(t));
+  const toScreen = (x, y) => [960 + (x - 960) * Gs(t) + Gx(t), 540 + (y - 540) * Gs(t) + Gy(t)];
+  const [cx, cy] = toScreen(kf([[37.0, 1340], [37.7, 1520]])(t), kf([[37.0, 600], [37.7, 515]])(t));
+  cursorAt(cx, cy, t > 37.0 && t < 38.7, t > 37.95 ? 37.95 : -9, t);
+}
+
+// ---------- H ----------
+(function grid() {
+  const g = $('Hgrid').getContext('2d'); g.strokeStyle = 'rgba(11,12,10,.07)'; g.lineWidth = 1.5;
+  for (let x = 0; x <= 1920; x += 160) { g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, 1080); g.stroke(); }
+  for (let y = 0; y <= 1080; y += 54) { g.beginPath(); g.moveTo(0, y + .5); g.lineTo(1920, y + .5); g.stroke(); }
+  g.fillStyle = 'rgba(11,12,10,.06)'; const r = rng(5);
+  for (let i = 0; i < 70; i++) g.fillRect(((r() * 12) | 0) * 160 + 14, ((r() * 20) | 0) * 54 + 20, 60 + r() * 70, 14);
+})();
+const tH1 = buildTitle($('Htitle1'), 'No spreadsheets.'), tH2 = buildTitle($('Htitle2'), 'No guesswork.', 1);
+function seekH(t) {
+  if (!vis($('H'), t, 43.15, 46.2, 0.35, 0.45)) return;
+  $('Hgrid').style.opacity = (0.9 * (1 - out(seg(t, 44.0, 45.0)))).toFixed(3);
+  $('Hgrid').style.transform = `scale(${(1 + 0.06 * seg(t, 43.2, 46.2)).toFixed(4)})`;
+  const o1 = 1 - seg(t, 44.55, 44.8);
+  $('Htitle1').style.opacity = o1.toFixed(3);
+  $('Htitle1').style.display = o1 > 0.01 ? 'block' : 'none';
+  titleAt(tH1, t, 43.45);
+  $('Htitle2').style.opacity = seg(t, 44.7, 44.75).toFixed(3);
+  titleAt(tH2, t, 44.75, 45.15);
+  cam($('Hcam'), kf([[43.2, 0.94], [46.2, 1.04]])(t));
+}
+
+// ---------- I ----------
+const tI = buildTitle($('Itag'), 'Every hour has a path.', 4);
+function seekI(t) {
+  if (!vis($('I'), t, 46.25, 99, 0.3, 0.3)) return;
+  dash($('Istem'), out(seg(t, 46.55, 47.0)));
+  dash($('Iarch'), out(seg(t, 46.8, 47.4)));
+  const n = spring(t - 47.3, 16, 0.55);
+  $('Inode').setAttribute('r', (2.75 * Math.max(0, n)).toFixed(3));
+  const w = out(seg(t, 47.35, 48.1));
+  $('Iword').style.opacity = w.toFixed(3); $('Iword').style.clipPath = `inset(0 ${((1 - w) * 100).toFixed(1)}% 0 0)`;
+  $('Iword').style.transform = `translateX(${((1 - w) * -40).toFixed(1)}px)`;
+  titleAt(tI, t, 47.75, 48.45);
+  const sub = out(seg(t, 49.2, 50.2));
+  $('Isub').style.opacity = sub.toFixed(3); $('Isub').style.transform = `translateX(-50%) translateY(${((1 - sub) * 14).toFixed(1)}px)`;
+  cam($('Icam'), kf([[46.25, 1.08], [54, 1.0, x => out(x)]])(t), 0, -20);
+}
+
+window.seek = function (t) {
+  t = clamp(t, 0, VIDEO.duration - 1e-4);
+  C.style.display = 'none'; R.style.display = 'none';
+  seekA(t); seekB(t); seekC(t); seekD(t); seekE(t); seekF(t); seekG(t); seekH(t); seekI(t);
+  pathAt(t);
+};
+
+// ---------- sound ----------
+const VO_TIMES = [0.8, 3.6, 9.9, 13.0, 20.5, 28.4, 37.5, 43.6, 46.6];
+const VO_DUR = /*__VODUR__*/[];
+const VO_B64 = /*__VOB64__*/[];
+const b64ToBuf = b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
+
+window.buildAudio = async function (ctx) {
+  const sr = ctx.sampleRate, D = VIDEO.duration;
+  const master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+  // gentle bus compression
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 2.5; comp.attack.value = 0.01; comp.release.value = 0.25; comp.connect(master);
+  const music = ctx.createGain(); music.connect(comp);
+  const sfx = ctx.createGain(); sfx.gain.value = 0.45; sfx.connect(comp);
+  const voice = ctx.createGain(); voice.gain.value = 1.35; voice.connect(master);
+  // a soft room reverb from seeded noise
+  const rlen = sr * 2.6, ir = ctx.createBuffer(2, rlen, sr), rr = rng(3);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < rlen; i++) d[i] = (rr() * 2 - 1) * Math.pow(1 - i / rlen, 3.2); }
+  const verb = ctx.createConvolver(); verb.buffer = ir; const verbIn = ctx.createGain(); verbIn.gain.value = 0.28; verbIn.connect(verb); verb.connect(music);
+  const noiseBuf = (() => { const b = ctx.createBuffer(1, sr * 2, sr), d = b.getChannelData(0), r = rng(9); for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; return b; })();
+
+  // music bed: 100 BPM, D major colours. Ducks under the voice.
+  const BPM = 100, beat = 60 / BPM, bar = beat * 4;
+  const f = m => 440 * Math.pow(2, (m - 69) / 12);
+  const CHORDS = [[50, [62, 66, 69, 73, 76]], [47, [62, 66, 69, 71, 74]], [43, [59, 62, 66, 69, 74]], [45, [61, 64, 69, 71, 76]]]; // Dmaj9, Bm9, Gmaj9-ish, A6/9
+  // Duck under the voice: merge lines that sit close together, then ramp down/up around each stretch.
+  const spans = VO_TIMES.map((st, i) => [st - 0.2, st + (VO_DUR[i] || 2) + 0.25]).sort((x, y) => x[0] - y[0]);
+  const merged = [];
+  for (const sp of spans) { const last = merged[merged.length - 1]; if (last && sp[0] - last[1] < 0.9) last[1] = Math.max(last[1], sp[1]); else merged.push([...sp]); }
+  const HI = 0.75, LO = 0.24;
+  music.gain.setValueAtTime(0, 0);
+  let tCur = 0, vCur = 0;
+  const to = (t, v) => { if (t <= tCur) return; music.gain.linearRampToValueAtTime(v, t); tCur = t; vCur = v; };
+  to(Math.min(1.0, merged[0][0] - 0.05), HI * 0.8);
+  for (const [a0, b0] of merged) { to(a0 - 0.25, vCur); to(a0, LO); to(b0, LO); to(b0 + 0.5, HI); }
+  to(50.5, 0.85); to(51.8, 0.85); to(54, 0);
+
+  function pad(t0, dur, notes, vol) {
+    for (const m of notes) for (const det of [-7, 0, 6]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f(m); o.detune.value = det;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = 0.3;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.9); g.gain.setValueAtTime(vol, t0 + dur - 0.4); g.gain.linearRampToValueAtTime(0, t0 + dur + 0.6);
+      o.connect(lp); lp.connect(g); g.connect(music); g.connect(verbIn); o.start(t0); o.stop(t0 + dur + 0.7);
+    }
+  }
+  function pluck(t0, m, vol, len = 0.9) {
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(); o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = f(m); o2.frequency.value = f(m) * 2.001;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0005, t0 + len);
+    const g2 = ctx.createGain(); g2.gain.value = 0.25; o.connect(g); o2.connect(g2); g2.connect(g); g.connect(music); g.connect(verbIn);
+    o.start(t0); o2.start(t0); o.stop(t0 + len + 0.05); o2.stop(t0 + len + 0.05);
+  }
+  function bass(t0, m, dur, vol) {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f(m - 12);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.05); g.gain.setValueAtTime(vol, t0 + dur - 0.15); g.gain.linearRampToValueAtTime(0, t0 + dur);
+    o.connect(g); g.connect(music); o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  function kick(t0, vol) {
+    const o = ctx.createOscillator(); o.frequency.setValueAtTime(120, t0); o.frequency.exponentialRampToValueAtTime(45, t0 + 0.14);
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.38); o.connect(g); g.connect(music); o.start(t0); o.stop(t0 + 0.4);
+  }
+  function hat(t0, vol, len = 0.05, freq = 8000) {
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = freq;
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0008, t0 + len);
+    s.connect(hp); hp.connect(g); g.connect(music); s.start(t0, (t0 * 7.13) % 1.5); s.stop(t0 + len + 0.02);
+  }
+  const ARP = [0, 2, 4, 3, 1, 3, 4, 2];
+  for (let b = 0; b * bar < D; b++) {
+    const t0 = b * bar, [root, notes] = CHORDS[b % 4];
+    if (t0 > 52) break;
+    const lift = t0 >= 9.6 ? 1 : 0, breakdown = t0 >= 43.2 && t0 < 46.0, closer = t0 >= 46.0;
+    pad(t0, bar, notes.slice(0, closer ? 5 : 4), closer ? 0.013 : 0.010);
+    if (t0 >= 2.4 && !breakdown) bass(t0, root, bar - 0.05, closer ? 0.16 : 0.12);
+    for (let s = 0; s < 8; s++) {
+      const ts = t0 + s * beat / 2;
+      if (ts < 3.2 || (breakdown && s % 2) || ts > 51.5) continue;
+      pluck(ts, notes[ARP[s]] + 12 * (lift && s % 4 === 3 ? 1 : 0), (lift ? 0.05 : 0.035) * (s % 2 ? 0.7 : 1), 0.7);
+    }
+    if (t0 >= 12.4 && t0 < 43.2) for (let k = 0; k < 4; k++) {
+      const tb = t0 + k * beat;
+      if (k % 2 === 0) kick(tb, 0.32);
+      if (t0 >= 20.0) { hat(tb + beat / 2, 0.035); if (k % 2) hat(tb, 0.05, 0.12, 5000); }
+    }
+  }
+  // riser into the brand moment and into the closer
+  function riser(a, b, vol) {
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(400, a); bp.frequency.exponentialRampToValueAtTime(6000, b);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(vol, b - 0.05); g.gain.linearRampToValueAtTime(0, b + 0.05);
+    s.connect(bp); bp.connect(g); g.connect(sfx); s.start(a); s.stop(b + 0.1);
+  }
+  riser(8.2, 9.95, 0.5); riser(44.9, 46.55, 0.45);
+  function whoosh(t0, vol = 0.2, len = 0.7) {
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+    bp.frequency.setValueAtTime(300, t0); bp.frequency.exponentialRampToValueAtTime(2400, t0 + len * 0.5); bp.frequency.exponentialRampToValueAtTime(500, t0 + len);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + len * 0.45); g.gain.linearRampToValueAtTime(0, t0 + len);
+    s.connect(bp); bp.connect(g); g.connect(sfx); s.start(t0, (t0 * 3.1) % 1); s.stop(t0 + len + 0.05);
+  }
+  [3.1, 6.0, 12.5, 14.4, 18.2, 20.0, 21.8, 23.6, 27.9, 29.5, 32.7, 36.7, 38.5, 43.1].forEach(t => whoosh(t));
+  function tick(t0, vol = 0.25, freq = 3200) {
+    const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = freq; const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.03); o.connect(hp); hp.connect(g); g.connect(sfx); o.start(t0); o.stop(t0 + 0.04);
+  }
+  function click(t0, vol = 0.5) { tick(t0, vol, 1400); hat(t0 + 0.004, 0.12, 0.03, 3000); }
+  function chime(t0, notes, vol = 0.09) { notes.forEach((m, i) => pluck(t0 + i * 0.06, m, vol, 1.8)); }
+  for (let i = 0; i < 19; i++) tick(14.95 + i / 25 + (i % 3) * 0.004, 0.16, 2600 + (i % 4) * 300);           // typing
+  for (let i = 0; i < 5; i++) tick(22.95 + i / 14, 0.16, 2800);
+  [16.35, 17.05, 17.8, 22.4, 35.3, 37.95].forEach(t => click(t));
+  chime(10.8, [86, 90, 93]);            // node lands
+  chime(38.0, [81, 85, 88], 0.07);      // link copied
+  for (let i = 0; i < 6; i++) tick(29.85 + i * 0.45, 0.12, 2200 + i * 120);
+  chime(25.9, [76, 79], 0.05);          // budget crosses 90%
+  chime(47.3, [74, 78, 81, 86], 0.1);   // closer
+  // voiceover
+  for (let i = 0; i < VO_TIMES.length; i++) {
+    if (!VO_B64[i]) continue;
+    const buf = await ctx.decodeAudioData(b64ToBuf(VO_B64[i]));
+    const s = ctx.createBufferSource(); s.buffer = buf; s.connect(voice); s.start(VO_TIMES[i]);
+  }
+};
+
+// ---------- preview ----------
+if (location.search.includes('render')) { document.body.classList.add('render'); }
+else {
+  const fit = () => { const s = Math.min(innerWidth / 1920, (innerHeight - 50) / 1080); $('stage').style.transform = `scale(${s})`; };
+  addEventListener('resize', fit); fit();
+  let buf, ac, src, startAt = 0, offset = 0, playing = false;
+  async function play() { ac ??= new AudioContext(); if (!buf) { const off = new OfflineAudioContext(2, Math.ceil(48000 * VIDEO.duration), 48000); await buildAudio(off); buf = await off.startRendering(); }
+    src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.start(0, offset % VIDEO.duration); startAt = ac.currentTime; playing = true; $('pp').textContent = 'Pause'; }
+  function pause() { if (!playing) return; offset += ac.currentTime - startAt; src.stop(); playing = false; $('pp').textContent = 'Play'; }
+  const now = () => playing ? (offset + ac.currentTime - startAt) % VIDEO.duration : offset;
+  $('pp').onclick = () => playing ? pause() : play();
+  $('scrub').oninput = e => { const was = playing; pause(); offset = +e.target.value; if (was) play(); };
+  (function loop() { const t = now(); seek(t); $('scrub').value = t; $('tl').textContent = t.toFixed(2); requestAnimationFrame(loop); })();
+}
+seek(0);
+</script>
+</body>
+</html>

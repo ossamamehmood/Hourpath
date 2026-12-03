@@ -8,6 +8,8 @@
 <p align="center">
   <a href="https://hourpath.vercel.app"><b>Open the app</b></a>
   &nbsp;·&nbsp;
+  <a href="#the-film">Film</a>
+  &nbsp;·&nbsp;
   <a href="#a-look-inside">Screenshots</a>
   &nbsp;·&nbsp;
   <a href="#run-it-locally">Run it locally</a>
@@ -28,6 +30,14 @@
 ---
 
 Start a timer, pick the client and project, and every hour lands in the right timesheet, budget and client report. HourPath is a website and a full web app, plus optional Windows and Mac apps for teams that want the timer in the tray, screenshots of every screen and activity levels. Nothing is recorded that a workspace hasn't switched on.
+
+## The film
+
+<a href="public/film/hourpath-film.mp4">
+  <img alt="HourPath film: a tracked hour goes from the timer to the budget to the client's report. Click to watch with sound." src="docs/assets/hourpath-film-teaser.gif" width="100%" />
+</a>
+
+<p align="center"><a href="public/film/hourpath-film.mp4"><b>Watch the film with sound</b></a> (54 seconds)</p>
 
 ## A look inside
 
