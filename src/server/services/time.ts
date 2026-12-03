@@ -4,6 +4,7 @@ import { can } from "@/lib/roles";
 import { ForbiddenError, NotFoundError, UserError, fromDbError } from "../errors";
 import { assertCan, assertProjectTrackable, DURATION_SQL, type WsCtx } from "./workspace";
 import { audit } from "./audit";
+import { checkBudget } from "./alerts";
 import { notify } from "./notifications";
 
 /**
@@ -129,6 +130,7 @@ export async function startTimer(tx: Tx, ctx: WsCtx, input: StartInput) {
         input.clientRequestId,
       ],
     );
+    await checkBudget(tx, ctx.workspace.id, input.projectId);
     return { id: row!.id, duplicate: false };
   } catch (err) {
     throw fromDbError(err) ?? err;
@@ -162,6 +164,8 @@ export async function stopTimer(tx: Tx, ctx: WsCtx, opts: { endAt?: Date | null 
   // Stopping when nothing runs is a no-op, so a retried stop is harmless.
   if (!running) return { stopped: false as const };
   const r = await stopEntry(tx, ctx.userId, running.id, endAt);
+  const p = await tx.one<{ project_id: string | null }>(`SELECT project_id FROM time_entries WHERE id = $1`, [running.id]);
+  await checkBudget(tx, running.workspace_id, p?.project_id);
   return { stopped: true as const, id: running.id, capped: Boolean(r?.capped) };
 }
 
@@ -279,6 +283,7 @@ export async function createManualEntry(
     if (targetUser !== ctx.userId) {
       await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "time.edited_for_other", targetType: "time_entry", targetId: row!.id, metadata: { created: true } });
     }
+    await checkBudget(tx, ctx.workspace.id, input.projectId);
     return { id: row!.id, duplicate: false };
   } catch (err) {
     throw fromDbError(err) ?? err;
@@ -286,12 +291,16 @@ export async function createManualEntry(
 }
 
 async function loadEditable(tx: Tx, ctx: WsCtx, id: string) {
-  const e = await tx.one<{ id: string; user_id: string; started_at: Date; ended_at: Date | null }>(
-    `SELECT id, user_id, started_at, ended_at FROM time_entries WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL`,
+  const e = await tx.one<{ id: string; user_id: string; started_at: Date; ended_at: Date | null; invoice_label: string | null }>(
+    `SELECT e.id, e.user_id, e.started_at, e.ended_at,
+            CASE WHEN i.id IS NULL THEN NULL ELSE coalesce(i.number, 'a draft invoice') END AS invoice_label
+       FROM time_entries e LEFT JOIN invoices i ON i.id = e.invoice_id
+      WHERE e.id = $1 AND e.workspace_id = $2 AND e.deleted_at IS NULL`,
     [id, ctx.workspace.id],
   );
   if (!e) throw new NotFoundError("Time entry");
   if (e.user_id !== ctx.userId && !can(ctx.role, "time.edit_all")) throw new ForbiddenError("You can only edit your own time.");
+  if (e.invoice_label) throw new UserError(`This time is billed on ${e.invoice_label}. Delete the draft or void the invoice to change it.`);
   await assertWeekOpen(tx, ctx, e.user_id, e.started_at);
   return e;
 }
@@ -321,6 +330,7 @@ export async function updateEntry(
   } catch (err) {
     throw fromDbError(err) ?? err;
   }
+  await checkBudget(tx, ctx.workspace.id, input.projectId);
   if (e.user_id !== ctx.userId) {
     await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "time.edited_for_other", targetType: "time_entry", targetId: id });
   }

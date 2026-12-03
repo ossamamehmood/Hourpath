@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.0.0 (December 3, 2026)
+
+### Added
+
+- **Invoices.** Turn tracked time into invoices.
+  - "Ready to bill" lists every client with unbilled billable time and fixed prices. Creating an invoice builds a draft with one line per project and person; fixed-price projects are billed once, at their price.
+  - Optionally bill only the weeks the client approved in their portal.
+  - Edit any line, add your own, and set a discount, tax and notes. Issuing gives it the next number (your prefix, for example INV-0001) and locks it.
+  - Mark invoices paid or unpaid, void unpaid ones, delete drafts. A clean PDF for each.
+  - Billed time is locked against edits, deletes and slot removal until its draft is deleted or the invoice is voided, so nothing is billed twice or changes after billing.
+  - Clients see their issued invoices in their portal, with the PDF, and are notified when one is issued.
+  - The Invoices page shows what's awaiting payment, what's overdue, and what was paid this month.
+- **Budget alerts.** Owners, admins and managers are told once when a project passes 80% of its budget, and once when it passes 100%.
+- **Long-running timers.** People are reminded when a timer passes 10 hours. Workspaces can also stop timers left running after 8, 10, 12, 16 or 24 hours; the entry ends at exactly the limit, and the person is told.
+- **Email, ready to switch on.** Every notification has an email template: approvals, comments and removal requests, invoices, timesheets, budgets, timers, a weekly digest for clients (last week's hours, with a link to approve) and a Friday reminder to submit timesheets. Emails go out once the Resend integration is added in Vercel; until then everything shows under the bell. Preview every template in Settings → Email, and turn email copies off in Account settings.
+- **Download everything.** Owners and admins can download the whole workspace as one JSON file from Settings. Passwords, link tokens and screenshot images are left out.
+
+### Changed
+
+- Badges keep their own type inside large headings.
+- Timesheet-submitted notifications open the team view of the right week.
+
 ## 1.9.2 (December 3, 2026)
 
 ### Changed

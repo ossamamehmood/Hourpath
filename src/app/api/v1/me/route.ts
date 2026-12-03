@@ -1,5 +1,6 @@
 import { withDevice } from "@/server/api-v1";
 import { getRunning } from "@/server/services/time";
+import { enforceTimerPolicy } from "@/server/services/alerts";
 import { can } from "@/lib/roles";
 import type { Role } from "@/lib/roles";
 
@@ -31,6 +32,7 @@ export async function GET(req: Request) {
         ORDER BY w.created_at`,
       [auth.userId],
     );
+    await enforceTimerPolicy(tx, auth.userId);
     const running = await getRunning(tx, auth.userId);
     return {
       user: user && {

@@ -22,3 +22,35 @@ export async function listNotifications(tx: Tx, userId: string, workspaceId: str
 export async function markAllRead(tx: Tx, userId: string, workspaceId: string) {
   await tx.q(`UPDATE notifications SET read_at = now() WHERE user_id = $1 AND workspace_id = $2 AND read_at IS NULL`, [userId, workspaceId]);
 }
+
+/**
+ * Emails notifications that haven't been emailed yet (system context, after
+ * the request that made them has committed). Does nothing until email is
+ * set up; notifications older than a day are never emailed late.
+ */
+export async function flushNotificationEmails(tx: Tx, limit = 50) {
+  const { isEmailConfigured, sendEmail } = await import("../email");
+  if (!isEmailConfigured()) return { sent: 0 };
+  const { notificationEmail } = await import("../email-templates");
+  const { appUrl } = await import("../request");
+  const rows = await tx.q<{ id: string; kind: string; title: string; href: string | null; email: string; workspace: string; wants: boolean }>(
+    `SELECT n.id, n.kind, n.title, n.href, u.email, w.name AS workspace, u.email_notifications AS wants
+       FROM notifications n JOIN users u ON u.id = n.user_id JOIN workspaces w ON w.id = n.workspace_id
+      WHERE n.emailed_at IS NULL AND n.created_at > now() - interval '1 day' AND u.deleted_at IS NULL
+      ORDER BY n.created_at
+      LIMIT $1
+      FOR UPDATE OF n SKIP LOCKED`,
+    [limit],
+  );
+  let sent = 0;
+  for (const r of rows) {
+    // Mark first, so a slow or failed send is never repeated.
+    await tx.q(`UPDATE notifications SET emailed_at = now() WHERE id = $1`, [r.id]);
+    if (!r.wants || !r.email) continue;
+    const mail = notificationEmail({ kind: r.kind, title: r.title, href: r.href, workspace: r.workspace, to: r.email, baseUrl: appUrl() });
+    if (!mail) continue;
+    const res = await sendEmail(mail).catch(() => ({ ok: false as const, reason: "send failed" }));
+    if (res.ok) sent += 1;
+  }
+  return { sent };
+}

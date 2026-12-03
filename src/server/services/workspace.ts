@@ -28,6 +28,15 @@ export type Workspace = {
   client_portal_details: boolean;
   /** Client viewers see amounts billed and budgets in money. */
   client_portal_amounts: boolean;
+  invoice_prefix: string;
+  invoice_next_number: number;
+  invoice_details: string | null;
+  invoice_footer: string | null;
+  /** Default tax rate in basis points (1250 = 12.5%). */
+  invoice_tax_bp: number;
+  invoice_terms_days: number;
+  /** Stop timers left running this many hours; null = never. */
+  timer_autostop_hours: number | null;
 };
 
 export type WsCtx = {
@@ -48,6 +57,8 @@ export async function loadCtx(tx: Tx, userId: string, slug: string): Promise<WsC
             w.screenshots_enabled, w.screenshot_interval_min, w.screenshot_retention_days, w.require_timesheet_approval,
             w.track_activity, w.track_apps, w.track_window_titles, w.allow_slot_delete,
             w.client_portal_details, w.client_portal_amounts,
+            w.invoice_prefix, w.invoice_next_number, w.invoice_details, w.invoice_footer, w.invoice_tax_bp, w.invoice_terms_days,
+            w.timer_autostop_hours,
             m.role, m.client_id
        FROM workspaces w JOIN memberships m ON m.workspace_id = w.id
       WHERE w.slug = $1 AND m.user_id = $2 AND m.status = 'active'`,
@@ -56,6 +67,40 @@ export async function loadCtx(tx: Tx, userId: string, slug: string): Promise<WsC
   if (!row) return null;
   const { role, client_id, ...workspace } = row;
   return { userId, workspace, role, clientId: client_id };
+}
+
+/** Invoice settings and the long-timer policy. */
+export async function updateWorkspaceExtras(
+  tx: Tx,
+  ctx: WsCtx,
+  input: Partial<{
+    invoicePrefix: string;
+    invoiceNextNumber: number;
+    invoiceDetails: string | null;
+    invoiceFooter: string | null;
+    invoiceTaxBp: number;
+    invoiceTermsDays: number;
+    timerAutostopHours: number | null;
+  }>,
+) {
+  assertCan(ctx, "workspace.manage");
+  const w = ctx.workspace;
+  const next = {
+    invoice_prefix: input.invoicePrefix ?? w.invoice_prefix,
+    invoice_next_number: input.invoiceNextNumber ?? w.invoice_next_number,
+    invoice_details: input.invoiceDetails === undefined ? w.invoice_details : input.invoiceDetails,
+    invoice_footer: input.invoiceFooter === undefined ? w.invoice_footer : input.invoiceFooter,
+    invoice_tax_bp: input.invoiceTaxBp ?? w.invoice_tax_bp,
+    invoice_terms_days: input.invoiceTermsDays ?? w.invoice_terms_days,
+    timer_autostop_hours: input.timerAutostopHours === undefined ? w.timer_autostop_hours : input.timerAutostopHours,
+  };
+  await tx.q(
+    `UPDATE workspaces SET invoice_prefix=$2, invoice_next_number=$3, invoice_details=$4, invoice_footer=$5, invoice_tax_bp=$6,
+            invoice_terms_days=$7, timer_autostop_hours=$8, updated_at=now() WHERE id=$1`,
+    [w.id, next.invoice_prefix, next.invoice_next_number, next.invoice_details, next.invoice_footer, next.invoice_tax_bp, next.invoice_terms_days, next.timer_autostop_hours],
+  );
+  await audit(tx, { workspaceId: w.id, actorId: ctx.userId, action: "workspace.updated", metadata: { section: "invoices" } });
+  Object.assign(ctx.workspace, next);
 }
 
 export async function listMyWorkspaces(tx: Tx, userId: string) {

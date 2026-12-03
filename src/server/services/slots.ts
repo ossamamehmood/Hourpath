@@ -241,6 +241,13 @@ export async function deleteSlot(tx: Tx, ctx: WsCtx, input: { userId: string; sl
     [ws, input.userId, a, b],
   );
 
+  const billed = await tx.one(
+    `SELECT 1 FROM time_entries WHERE workspace_id = $1 AND user_id = $2 AND deleted_at IS NULL AND invoice_id IS NOT NULL
+        AND started_at < $4 AND coalesce(ended_at, 'infinity'::timestamptz) > $3`,
+    [ws, input.userId, a, b],
+  );
+  if (billed) throw new UserError("This slot is on an invoice. Delete the draft or void the invoice to remove it.");
+
   let removed = 0;
   const secs = (x: Date, y: Date) => Math.max(0, Math.round((y.getTime() - x.getTime()) / 1000));
   for (const e of entries) {

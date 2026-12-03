@@ -7,6 +7,8 @@ import { AppShell } from "@/components/app/shell";
 import { serverNow } from "@/server/clock";
 import { isEmailConfigured } from "@/server/email";
 import { cookies } from "next/headers";
+import { canSeeInvoices } from "@/server/services/invoices";
+import { enforceTimerPolicy } from "@/server/services/alerts";
 
 export default async function WorkspaceLayout({ children, params }: LayoutProps<"/app/[ws]">) {
   const { ws } = await params;
@@ -14,6 +16,8 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   const [workspaces, data] = await Promise.all([
     myWorkspaces(user.id),
     withUser(user.id, async (tx) => ({
+      // Nudge or stop a timer left running too long, before showing it.
+      policy: await enforceTimerPolicy(tx, user.id),
       running: await getRunning(tx, user.id),
       notifications: await listNotifications(tx, user.id, ctx.workspace.id),
     })),
@@ -22,6 +26,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   return (
     <AppShell
       navCollapsed={navCollapsed}
+      invoicesVisible={canSeeInvoices(ctx)}
       slug={ws}
       workspaceName={ctx.workspace.name}
       role={ctx.role}
