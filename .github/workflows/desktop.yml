@@ -29,6 +29,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  audit:
+    name: Rust dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-audit
+      - name: Known vulnerabilities in the desktop app's Rust crates
+        # Fails on a real vulnerability. "Unmaintained" notices are printed but
+        # don't fail the build, since some come from Tauri itself.
+        run: cargo audit
+        working-directory: desktop/src-tauri
+
   windows:
     name: Build and test on Windows
     runs-on: windows-latest
@@ -48,6 +63,8 @@ jobs:
         with:
           workspaces: desktop/src-tauri
       - run: npm ci
+      - name: Known vulnerabilities in the window's npm packages
+        run: npm audit --audit-level=high
       - name: Window code (types and tests)
         run: |
           npx tsc --noEmit
@@ -173,7 +190,7 @@ jobs:
 
   release:
     name: Publish to GitHub Releases
-    needs: [windows, macos]
+    needs: [audit, windows, macos]
     if: startsWith(github.ref, 'refs/tags/desktop-v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
