@@ -7,6 +7,7 @@ import { isEmailConfigured } from "@/server/email";
 import { SAMPLE_TITLES } from "@/server/email-templates";
 
 const EMAIL_LABEL: Record<string, string> = {
+  invitation: "Invitation to join",
   client_approved: "Client approved a week",
   client_changes_requested: "Client asked for changes",
   slot_comment: "Comment on a slot",
@@ -23,6 +24,11 @@ const EMAIL_LABEL: Record<string, string> = {
   timer_autostopped: "Timer stopped at the limit",
   weekly_digest: "Weekly digest for clients",
   timesheet_reminder: "Friday timesheet reminder",
+  task_assigned: "Task assigned to you",
+  member_joined: "Someone joined the workspace",
+  member_left: "Someone left the workspace",
+  role_changed: "Your role changed",
+  ownership_transferred: "You became the owner",
 };
 
 export const metadata = { title: "Settings" };
@@ -119,7 +125,7 @@ export default async function SettingsPage({ params }: PageProps<"/app/[ws]/sett
             </ol>
           )}
           <ul className="grid gap-1.5 sm:grid-cols-2">
-            {Object.keys(SAMPLE_TITLES).map((k) => (
+            {["invitation", ...Object.keys(SAMPLE_TITLES)].map((k) => (
               <li key={k}>
                 <a
                   href={`/api/w/${ws}/email-preview/${k}`}

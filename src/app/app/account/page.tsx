@@ -12,6 +12,10 @@ import { serverNow } from "@/server/clock";
 import { withUser } from "@/server/db/context";
 import { isEmailConfigured } from "@/server/email";
 import { EmailPrefsForm } from "./email-prefs";
+import { WorkspacesList } from "./workspaces-panel";
+import { PendingInvites } from "@/components/app/pending-invites";
+import { withSystem } from "@/server/db/context";
+import { myPendingInvitations } from "@/server/services/workspace";
 
 export const metadata = { title: "Account" };
 
@@ -22,6 +26,8 @@ export default async function AccountPage() {
     listDevices(user.id),
     withUser(user.id, (tx) => tx.one<{ email_notifications: boolean }>(`SELECT email_notifications FROM users WHERE id = $1`, [user.id])),
   ]);
+  const verified = user.emailVerified || !isEmailConfigured();
+  const invites = verified ? await withSystem((tx) => myPendingInvitations(tx, user.email)) : [];
   const now = serverNow();
   const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   const ago = (d: Date | null) => {
@@ -46,6 +52,21 @@ export default async function AccountPage() {
           <h1 className="mt-2 font-display text-[32px] font-semibold">Your account</h1>
           <p className="mt-1 text-sm text-muted">{user.email}</p>
         </div>
+        <Panel id="workspaces">
+          <PanelHeader
+            title="Workspaces"
+            description="Your role is set by whoever runs each workspace. If it looks wrong, ask them to change it on their Team page."
+          />
+          <div className="grid gap-4 px-5 pb-5">
+            {invites.length > 0 && (
+              <PendingInvites
+                invites={invites.map((i) => ({ id: i.id, workspace: i.workspace_name, role: i.role, clientName: i.client_name, inviter: i.inviter_name }))}
+              />
+            )}
+            <WorkspacesList workspaces={ws.map((w) => ({ slug: w.slug, name: w.name, role: w.role }))} />
+            <Link href="/app/onboarding?new=1" className="text-sm font-medium underline underline-offset-4">Start another workspace</Link>
+          </div>
+        </Panel>
         <Panel>
           <PanelHeader title="Profile photo" description="Shown to people in your workspaces, next to your name and time." />
           <div className="px-5 pb-5">

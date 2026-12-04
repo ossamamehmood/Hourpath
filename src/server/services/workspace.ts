@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tx } from "../db";
 import { refreshWorkspaceScope } from "../db/context";
-import { can, type Permission, type Role, assignableRoles } from "@/lib/roles";
+import { can, type Permission, type Role, assignableRoles, ROLE_LABEL } from "@/lib/roles";
 import { ForbiddenError, NotFoundError, UserError, fromDbError } from "../errors";
 import { randomToken, sha256 } from "../crypto";
 import { audit } from "./audit";
@@ -338,10 +338,10 @@ export async function createInvitation(tx: Tx, ctx: WsCtx, input: { email: strin
   if (input.role === "client_viewer" && !input.clientId) throw new UserError("Choose which client this person can see.", "clientId");
   if (input.role !== "client_viewer") input.clientId = undefined;
   const already = await tx.one(
-    `SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.workspace_id = $1 AND u.email = $2`,
+    `SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.workspace_id = $1 AND u.email = $2 AND m.status = 'active'`,
     [ctx.workspace.id, input.email],
   );
-  if (already) throw new UserError("That person is already in this workspace.", "email");
+  if (already) throw new UserError("That person is already in this workspace. Change their role from the Team page instead.", "email");
   // Replace any open invite for this address.
   await tx.q(
     `UPDATE invitations SET revoked_at = now() WHERE workspace_id = $1 AND email = $2 AND accepted_at IS NULL AND revoked_at IS NULL`,
@@ -402,23 +402,27 @@ export async function findInvitation(tx: Tx, token: string) {
   );
 }
 
-/** Must run in system context. */
-export async function acceptInvitation(tx: Tx, token: string, user: { id: string; email: string }) {
-  const inv = await findInvitation(tx, token);
-  if (!inv || inv.revoked_at) throw new UserError("This invitation is no longer valid.");
+type InviteRow = NonNullable<Awaited<ReturnType<typeof findInvitation>>>;
+
+/** Adds the member, marks the invite used and tells the admins. System context. */
+async function joinFromInvitation(tx: Tx, inv: InviteRow, user: { id: string; email: string }) {
+  if (inv.revoked_at) throw new UserError("This invitation is no longer valid.");
   if (inv.accepted_at) throw new UserError("This invitation was already used.");
   if (new Date(inv.expires_at).getTime() < Date.now()) throw new UserError("This invitation has expired. Ask for a new one.");
   if (inv.email !== user.email) {
     throw new UserError(`This invitation is for ${inv.email}. Sign in with that email to accept it.`);
   }
-  await tx.q(
-    `INSERT INTO memberships (workspace_id, user_id, role, client_id) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (workspace_id, user_id) DO NOTHING`,
-    [inv.workspace_id, user.id, inv.role, inv.client_id],
-  );
+  const existing = await tx.one<{ status: string }>(`SELECT status FROM memberships WHERE workspace_id = $1 AND user_id = $2`, [inv.workspace_id, user.id]);
+  if (existing) {
+    // Someone who left (or was removed) comes back with the role on the new invite.
+    await tx.q(
+      `UPDATE memberships SET role = $3, client_id = $4, status = 'active' WHERE workspace_id = $1 AND user_id = $2 AND role <> 'owner'`,
+      [inv.workspace_id, user.id, inv.role, inv.client_id],
+    );
+  } else {
+    await tx.q(`INSERT INTO memberships (workspace_id, user_id, role, client_id) VALUES ($1, $2, $3, $4)`, [inv.workspace_id, user.id, inv.role, inv.client_id]);
+  }
   await tx.q(`UPDATE invitations SET accepted_at = now() WHERE id = $1`, [inv.id]);
-  // Accepting proves control of the mailbox.
-  await tx.q(`UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1`, [user.id]);
   await audit(tx, { workspaceId: inv.workspace_id, actorId: user.id, action: "member.joined", metadata: { role: inv.role } });
   const admins = await tx.q<{ user_id: string }>(
     `SELECT user_id FROM memberships WHERE workspace_id = $1 AND role IN ('owner','admin') AND status = 'active' AND user_id <> $2`,
@@ -429,11 +433,53 @@ export async function acceptInvitation(tx: Tx, token: string, user: { id: string
       workspaceId: inv.workspace_id,
       userId: a.user_id,
       kind: "member_joined",
-      title: `${user.email} joined the workspace`,
+      title: `${user.email} joined ${inv.workspace_name} as ${ROLE_LABEL[inv.role].toLowerCase()}`,
       href: `/app/${inv.workspace_slug}/team`,
     });
   }
   return { slug: inv.workspace_slug };
+}
+
+/** Accept with the emailed link. Must run in system context. */
+export async function acceptInvitation(tx: Tx, token: string, user: { id: string; email: string }) {
+  const inv = await findInvitation(tx, token);
+  if (!inv) throw new UserError("This invitation is no longer valid.");
+  const res = await joinFromInvitation(tx, inv, user);
+  // Opening the emailed link proves control of the mailbox.
+  await tx.q(`UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1`, [user.id]);
+  return res;
+}
+
+/**
+ * Open invitations addressed to this email, for people who signed up on their
+ * own. Only shown once the email is confirmed, so nobody can see invites
+ * meant for an address they don't own. System context.
+ */
+export async function myPendingInvitations(tx: Tx, email: string) {
+  return tx.q<{ id: string; workspace_name: string; role: Role; client_name: string | null; inviter_name: string; expires_at: Date }>(
+    `SELECT i.id, w.name AS workspace_name, i.role, c.name AS client_name, u.name AS inviter_name, i.expires_at
+       FROM invitations i
+       JOIN workspaces w ON w.id = i.workspace_id
+       JOIN users u ON u.id = i.invited_by
+       LEFT JOIN clients c ON c.id = i.client_id
+      WHERE i.email = $1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()
+      ORDER BY i.created_at DESC`,
+    [email],
+  );
+}
+
+/** Accept from inside the app, by id. Needs a confirmed email. System context. */
+export async function acceptInvitationById(tx: Tx, id: string, user: { id: string; email: string; emailVerified: boolean }) {
+  if (!user.emailVerified) throw new UserError("Confirm your email first, then you can join.");
+  const inv = await tx.one<InviteRow>(
+    `SELECT i.id, i.workspace_id, w.name AS workspace_name, w.slug AS workspace_slug, i.email, i.role, i.client_id,
+            u.name AS inviter_name, i.expires_at, i.accepted_at, i.revoked_at
+       FROM invitations i JOIN workspaces w ON w.id = i.workspace_id JOIN users u ON u.id = i.invited_by
+      WHERE i.id = $1 AND i.email = $2`,
+    [id, user.email],
+  );
+  if (!inv) throw new UserError("This invitation is no longer valid.");
+  return joinFromInvitation(tx, inv, user);
 }
 
 async function memberById(tx: Tx, ctx: WsCtx, membershipId: string) {
@@ -475,7 +521,62 @@ export async function updateMember(
       targetId: m.user_id,
       metadata: { from: m.role, to: input.role },
     });
+    await notify(tx, {
+      workspaceId: ctx.workspace.id,
+      userId: m.user_id,
+      kind: "role_changed",
+      title: `Your role in ${ctx.workspace.name} is now ${ROLE_LABEL[input.role].toLowerCase()}`,
+      href: `/app/${ctx.workspace.slug}`,
+    });
   }
+}
+
+/** Stops anyone's running timer in this workspace so time doesn't keep adding up. */
+async function stopTimersFor(tx: Tx, workspaceId: string, userId: string) {
+  await tx.q(
+    `UPDATE time_entries
+        SET ended_at = least(now(), started_at + interval '24 hours'),
+            paused_seconds = paused_seconds + CASE WHEN pause_started_at IS NOT NULL THEN floor(greatest(0, extract(epoch FROM (least(now(), started_at + interval '24 hours') - pause_started_at))))::int ELSE 0 END,
+            pause_started_at = NULL, updated_at = now()
+      WHERE workspace_id = $1 AND user_id = $2 AND ended_at IS NULL AND deleted_at IS NULL`,
+    [workspaceId, userId],
+  );
+}
+
+/** Anyone but the owner can leave. Their tracked time stays with the workspace. */
+export async function leaveWorkspace(tx: Tx, ctx: WsCtx) {
+  if (ctx.role === "owner") throw new UserError("Owners can't leave. Make someone else the owner first, from the Team page.");
+  await stopTimersFor(tx, ctx.workspace.id, ctx.userId);
+  await tx.q(`UPDATE memberships SET status = 'deactivated' WHERE workspace_id = $1 AND user_id = $2`, [ctx.workspace.id, ctx.userId]);
+  await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "member.left", targetType: "user", targetId: ctx.userId });
+  const me = await tx.one<{ name: string }>(`SELECT name FROM users WHERE id = $1`, [ctx.userId]);
+  const admins = await tx.q<{ user_id: string }>(
+    `SELECT user_id FROM memberships WHERE workspace_id = $1 AND role IN ('owner','admin') AND status = 'active'`,
+    [ctx.workspace.id],
+  );
+  for (const a of admins) {
+    await notify(tx, { workspaceId: ctx.workspace.id, userId: a.user_id, kind: "member_left", title: `${me?.name ?? "Someone"} left ${ctx.workspace.name}`, href: `/app/${ctx.workspace.slug}/team` });
+  }
+}
+
+/** The owner hands the workspace to another active member and becomes an admin. */
+export async function transferOwnership(tx: Tx, ctx: WsCtx, membershipId: string) {
+  if (ctx.role !== "owner") throw new ForbiddenError("Only the owner can hand over the workspace.");
+  const m = await memberById(tx, ctx, membershipId);
+  if (m.user_id === ctx.userId) throw new UserError("You're already the owner.");
+  if (m.status !== "active") throw new UserError("Restore their access first.");
+  if (m.role === "client_viewer") throw new UserError("Client viewers can't own a workspace. Change their role first.");
+  await tx.q(`UPDATE memberships SET role = 'owner', client_id = NULL WHERE id = $1 AND workspace_id = $2`, [membershipId, ctx.workspace.id]);
+  await tx.q(`UPDATE memberships SET role = 'admin' WHERE workspace_id = $1 AND user_id = $2`, [ctx.workspace.id, ctx.userId]);
+  await tx.q(`UPDATE workspaces SET owner_id = $2, updated_at = now() WHERE id = $1`, [ctx.workspace.id, m.user_id]);
+  await audit(tx, { workspaceId: ctx.workspace.id, actorId: ctx.userId, action: "workspace.ownership_transferred", targetType: "user", targetId: m.user_id });
+  await notify(tx, {
+    workspaceId: ctx.workspace.id,
+    userId: m.user_id,
+    kind: "ownership_transferred",
+    title: `You're now the owner of ${ctx.workspace.name}`,
+    href: `/app/${ctx.workspace.slug}/settings`,
+  });
 }
 
 export async function setMemberStatus(tx: Tx, ctx: WsCtx, membershipId: string, status: "active" | "deactivated") {
@@ -484,17 +585,7 @@ export async function setMemberStatus(tx: Tx, ctx: WsCtx, membershipId: string, 
   if (m.role === "owner") throw new ForbiddenError("The owner can't be deactivated.");
   if (m.user_id === ctx.userId) throw new UserError("You can't deactivate yourself.");
   await tx.q(`UPDATE memberships SET status = $3 WHERE id = $1 AND workspace_id = $2`, [membershipId, ctx.workspace.id, status]);
-  if (status === "deactivated") {
-    // Stop any running timer in this workspace so time doesn't keep accruing.
-    await tx.q(
-      `UPDATE time_entries
-          SET ended_at = least(now(), started_at + interval '24 hours'),
-              paused_seconds = paused_seconds + CASE WHEN pause_started_at IS NOT NULL THEN floor(greatest(0, extract(epoch FROM (least(now(), started_at + interval '24 hours') - pause_started_at))))::int ELSE 0 END,
-              pause_started_at = NULL, updated_at = now()
-        WHERE workspace_id = $1 AND user_id = $2 AND ended_at IS NULL AND deleted_at IS NULL`,
-      [ctx.workspace.id, m.user_id],
-    );
-  }
+  if (status === "deactivated") await stopTimersFor(tx, ctx.workspace.id, m.user_id);
   await audit(tx, {
     workspaceId: ctx.workspace.id,
     actorId: ctx.userId,

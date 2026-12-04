@@ -51,6 +51,8 @@ type Props = {
   serverNow: number;
   notifications: { id: string; title: string; href: string | null; readAt: string | null; createdAt: string }[];
   capturesEnabled: boolean;
+  /** An invitation to another workspace, waiting for this person. */
+  pendingInvite?: { workspace: string; more: number } | null;
   /** The desktop sidebar was folded to icons last time. */
   navCollapsed?: boolean;
   /** Invoices are shown to people who manage them, and to client viewers when amounts are shared. */
@@ -255,6 +257,15 @@ export function AppShell(props: Props) {
             Confirm your email to finish setting up your account.{" "}
             <Link href="/verify-email" className="font-medium underline underline-offset-2">
               Resend the link
+            </Link>
+          </div>
+        )}
+        {props.pendingInvite && (
+          <div className="border-b border-line bg-[color-mix(in_oklab,var(--signal-500)_10%,var(--bg-raised))] px-5 py-2 text-[13px]">
+            You&apos;re invited to join {props.pendingInvite.workspace}
+            {props.pendingInvite.more > 0 ? ` and ${props.pendingInvite.more} more` : ""}.{" "}
+            <Link href="/app/account#workspaces" className="font-medium underline underline-offset-2">
+              Review
             </Link>
           </div>
         )}

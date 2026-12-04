@@ -47,6 +47,7 @@ export default async function TeamPage({ params }: PageProps<"/app/[ws]/team">) 
         <MembersTable
           slug={ws}
           currentUserId={data.user.id}
+          isOwner={ctx.role === "owner"}
           canManage={manage}
           showRates={can(ctx.role, "rates.view")}
           currency={ctx.workspace.currency}
@@ -68,6 +69,23 @@ export default async function TeamPage({ params }: PageProps<"/app/[ws]/team">) 
           invites={data.invites.map((i) => ({ id: i.id, email: i.email, role: i.role, expiresAt: new Date(i.expires_at).toISOString(), clientName: i.client_name }))}
         />
       </Panel>
+      {manage && (
+        <Panel>
+          <PanelHeader title="How people join" description="Nobody picks their own role. You decide it when you invite them, and you can change it any time." />
+          <ul className="grid gap-3 px-5 pb-5 text-sm sm:grid-cols-3">
+            {[
+              ["Invite by email", "Choose the role, and for a client viewer the client. They get an email and can sign up or sign in with that address."],
+              ["They join", "The link works for 7 days. If they signed up on their own, the invitation also waits for them inside HourPath. Resend gives them a fresh link."],
+              ["Fix it later", "Wrong role? Use the menu next to their name to change it, remove access, or make someone else the owner."],
+            ].map(([t, d]) => (
+              <li key={t} className="rounded-2xl border border-line bg-sunken p-4">
+                <p className="font-medium">{t}</p>
+                <p className="mt-1 text-muted">{d}</p>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
       <Panel>
         <PanelHeader title="What each role can do" description="Permissions are enforced on the server and in the database, not just hidden in the interface." />
         <div className="overflow-x-auto px-2 pb-4">

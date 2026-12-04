@@ -1,5 +1,6 @@
 import "server-only";
 import type { Email } from "./email";
+import { ROLE_HINT, ROLE_LABEL, type Role } from "@/lib/roles";
 
 /**
  * Email copies of in-app notifications. Every notification kind has a
@@ -31,7 +32,25 @@ export const TEMPLATES: Record<string, Copy> = {
   timer_autostopped: { subject: (t) => t, body: "Your workspace stops timers left running too long. Fix the end time if you stopped earlier.", cta: "Open your time" },
   weekly_digest: { subject: same, body: "Here's last week on your projects. Approve the hours, or ask for changes, from your portal.", cta: "Review the week" },
   timesheet_reminder: { subject: same, body: "Check your entries and submit the week so it can be approved.", cta: "Open your timesheet" },
+  task_assigned: { subject: same, body: "It's on the project now. Start the timer on it when you pick it up.", cta: "Open the project" },
+  member_joined: { subject: same, body: "They can start right away. Change their role or rate any time from the Team page.", cta: "Open the team" },
+  member_left: { subject: same, body: "Their tracked time stays in the workspace. You can invite them again whenever you like.", cta: "Open the team" },
+  role_changed: { subject: same, body: "What you can see and do in the workspace changed with it. Ask an admin if this looks wrong.", cta: "Open the workspace" },
+  ownership_transferred: { subject: same, body: "You have full control now, including settings, billing details and deleting the workspace. The previous owner is an admin.", cta: "Open settings" },
 };
+
+/** The invitation email, used by invites and by the preview in Settings. */
+export function invitationEmail(i: { to: string; inviter: string; workspace: string; role: Role; clientName?: string | null; link: string }): Email {
+  const what = i.role === "client_viewer" && i.clientName ? `${ROLE_HINT[i.role]} You'll see ${i.clientName}'s work.` : ROLE_HINT[i.role];
+  return {
+    to: i.to,
+    subject: `${i.inviter} invited you to ${i.workspace} on HourPath`,
+    heading: `Join ${i.workspace} on HourPath`,
+    body: `${i.inviter} invited you as ${ROLE_LABEL[i.role].toLowerCase()}. ${what} Sign up or sign in with ${i.to} so the invitation finds you. It's valid for 7 days, and the role can be changed later by the workspace admin.`,
+    cta: { label: "Accept invitation", href: i.link },
+    footer: "You got this because someone invited this address to HourPath. If you weren't expecting it, you can ignore it.",
+  };
+}
 
 /** The email for one notification, or null for kinds that stay in the app. */
 export function notificationEmail(n: { kind: string; title: string; href: string | null; workspace: string; to: string; baseUrl: string }): Email | null {
@@ -66,4 +85,9 @@ export const SAMPLE_TITLES: Record<string, string> = {
   timer_autostopped: "Your timer on Website rebuild ran 12 hours, so it was stopped. Check the entry if you stopped earlier.",
   weekly_digest: "37h 53m on Harbor & Pine's projects last week",
   timesheet_reminder: "Submit your timesheet for the week of 2026-11-30",
+  task_assigned: "New task: Homepage hero copy",
+  member_joined: "elena@harborpine.com joined Northwind Studio as client viewer",
+  member_left: "Sam Rivera left Northwind Studio",
+  role_changed: "Your role in Northwind Studio is now project manager",
+  ownership_transferred: "You're now the owner of Northwind Studio",
 };

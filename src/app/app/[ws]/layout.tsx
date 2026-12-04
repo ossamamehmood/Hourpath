@@ -1,5 +1,6 @@
 import { pageContext, myWorkspaces } from "@/server/pages/context";
-import { withUser } from "@/server/db/context";
+import { withSystem, withUser } from "@/server/db/context";
+import { myPendingInvitations } from "@/server/services/workspace";
 import { getRunning } from "@/server/services/time";
 import { listNotifications } from "@/server/services/notifications";
 import { toRunningDTO } from "@/server/pages/dto";
@@ -13,8 +14,10 @@ import { enforceTimerPolicy } from "@/server/services/alerts";
 export default async function WorkspaceLayout({ children, params }: LayoutProps<"/app/[ws]">) {
   const { ws } = await params;
   const { user, ctx } = await pageContext(ws);
-  const [workspaces, data] = await Promise.all([
+  const verified = user.emailVerified || !isEmailConfigured();
+  const [workspaces, invites, data] = await Promise.all([
     myWorkspaces(user.id),
+    verified ? withSystem((tx) => myPendingInvitations(tx, user.email)) : Promise.resolve([]),
     withUser(user.id, async (tx) => ({
       // Nudge or stop a timer left running too long, before showing it.
       policy: await enforceTimerPolicy(tx, user.id),
@@ -30,7 +33,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
       slug={ws}
       workspaceName={ctx.workspace.name}
       role={ctx.role}
-      user={{ id: user.id, name: user.name, email: user.email, emailVerified: user.emailVerified || !isEmailConfigured(), avatarVersion: user.avatarVersion }}
+      user={{ id: user.id, name: user.name, email: user.email, emailVerified: verified, avatarVersion: user.avatarVersion }}
       workspaces={workspaces}
       running={toRunningDTO(data.running)}
       serverNow={serverNow()}
@@ -42,6 +45,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
         createdAt: new Date(n.created_at).toISOString(),
       }))}
       capturesEnabled={ctx.workspace.screenshots_enabled}
+      pendingInvite={invites[0] ? { workspace: invites[0].workspace_name, more: invites.length - 1 } : null}
     >
       {children}
     </AppShell>

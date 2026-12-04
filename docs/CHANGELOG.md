@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.3.0 (December 4, 2026)
+
+### Added
+
+- **Clear joining for every role.** Onboarding now asks whether you're starting a workspace or joining a team. Joiners see invitations sent to their email with a Join button, or plain steps to get invited. Nobody picks their own role: the person who invites them does.
+- Invitations wait inside HourPath too. If someone signed up on their own, an invitation to their confirmed email shows in onboarding, in Account and as a banner in the app.
+- **Leave a workspace** from Account. Your time stays with the workspace, and an admin can invite you back with any role.
+- **Make owner.** The owner can hand the workspace to another member and stay on as an admin.
+- **Resend** an invitation from Team. It sends a fresh link and the old one stops working.
+- A "How people join" guide on the Team page, and an Account section listing every workspace with your role in it.
+- New emails: role changed, someone joined, someone left, you became the owner, and a task assigned to you. The invitation email now says what the role allows and which address to sign up with. All of them can be previewed in Settings → Email.
+
+### Fixed
+
+- Someone who left or was removed couldn't be invited again.
+
 ## 2.2.0 (December 4, 2026)
 
 ### Added

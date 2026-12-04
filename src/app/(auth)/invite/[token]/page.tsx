@@ -2,7 +2,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { getSessionUser } from "@/server/auth/session";
 import { withSystem } from "@/server/db/context";
 import { findInvitation } from "@/server/services/workspace";
-import { ROLE_LABEL } from "@/lib/roles";
+import { ROLE_HINT, ROLE_LABEL } from "@/lib/roles";
 import { AcceptInviteForm } from "../../forms";
 import { logoutAction } from "../../actions";
 import { serverNow } from "@/server/clock";
@@ -29,6 +29,9 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
       <h1 className="font-display text-[34px] font-semibold leading-tight">Join {inv.workspace_name}</h1>
       <p className="mb-8 mt-2 text-sm text-muted">
         {inv.inviter_name} invited <span className="text-fg">{inv.email}</span> as {ROLE_LABEL[inv.role].toLowerCase()}.
+      </p>
+      <p className="-mt-5 mb-8 rounded-xl border border-line bg-sunken p-3 text-xs text-muted">
+        {ROLE_HINT[inv.role]} Your role is set by the workspace and can be changed by its admin later.
       </p>
       {!user ? (
         <div className="grid gap-3">
