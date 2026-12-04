@@ -24,6 +24,8 @@ HourPath deploys with Vercel from GitHub. GitHub is the source of truth.
 
 Preview URLs are protected by Vercel Authentication. The production URL is public.
 
+Only `main` deploys (`git.deploymentEnabled` in `vercel.json`). Branches and pull requests don't get preview builds, because the free plan allows 100 deployments a day and every push used to make one. Pull requests are checked by GitHub Actions instead (typecheck, unit, end-to-end, layout audit), and each release ships as one pull request, so one merge is one deployment.
+
 ## Environment variables
 
 | Name | Where | Set by | Purpose |

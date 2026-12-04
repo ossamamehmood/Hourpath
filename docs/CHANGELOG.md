@@ -16,6 +16,10 @@
 
 - Someone who left or was removed couldn't be invited again.
 
+### Changed
+
+- Only `main` deploys on Vercel. Branch and pull request previews are off, so a release is one deployment and the free plan's daily limit isn't reached again.
+
 ## 2.2.0 (December 4, 2026)
 
 ### Added
