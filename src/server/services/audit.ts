@@ -23,6 +23,8 @@ export type AuditAction =
   | "member.joined"
   | "member.role_changed"
   | "member.deactivated"
+  | "member.left"
+  | "workspace.ownership_transferred"
   | "member.reactivated"
   | "member.removed"
   | "client.created"

@@ -16,6 +16,20 @@ HourPath is one web product at `https://hourpath.vercel.app`: the marketing site
 
 The full matrix is in `src/lib/roles.ts` and shown in the app on the Team page.
 
+### How people get a role (2.3)
+
+Roles belong to a membership, not to an account. One person can be an owner in their own workspace, a freelancer in an agency's and a client viewer in a third. Nobody picks their own role at sign-up.
+
+| Situation | What happens |
+|---|---|
+| Someone runs the work (agency, studio, freelancer, or a client hiring freelancers) | Signs up, picks **Start a workspace**, becomes its owner, then invites people from Team |
+| Someone is invited | Gets an email that names the role and what it allows. They sign up or sign in with that exact address and join |
+| Someone signed up on their own first | Picks **Join a team** during onboarding. Once their email is confirmed, invitations to it show there with a Join button, and later in Account and as a banner in the app |
+| Wrong role | An owner or admin changes it from the member menu on Team. The person is notified |
+| Someone wants out | Leaves from Account. Their time stays with the workspace; they can be invited back |
+| The owner wants to hand over | **Make owner** on Team (owner only). They become an admin; client viewers can't own a workspace |
+| An invite got lost | **Resend** on Team sends a fresh link and voids the old one |
+
 ## Features (implemented)
 
 **Accounts**: sign up, sign in, sign out, password reset (1h single-use link), email verification (24h), change password, sign out other devices, delete account. Sessions: 30 days, sliding, HttpOnly `__Host-` cookie.

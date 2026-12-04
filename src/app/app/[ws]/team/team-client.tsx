@@ -9,7 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { useToast } from "@/components/ui/toast";
 import { Avatar, Badge } from "@/components/ui/misc";
-import { inviteAction, revokeInviteAction, setMemberStatusAction, updateMemberAction } from "@/app/app/actions";
+import { inviteAction, resendInviteAction, revokeInviteAction, setMemberStatusAction, transferOwnershipAction, updateMemberAction } from "@/app/app/actions";
 import { ROLE_HINT, ROLE_LABEL, type Role } from "@/lib/roles";
 import { money, relative } from "@/lib/format";
 
@@ -100,6 +100,7 @@ export function MembersTable({
   roles,
   clients,
   currentUserId,
+  isOwner = false,
 }: {
   slug: string;
   members: Member[];
@@ -110,8 +111,10 @@ export function MembersTable({
   roles: Role[];
   clients: { id: string; name: string }[];
   currentUserId: string;
+  isOwner?: boolean;
 }) {
   const [editing, setEditing] = useState<Member | null>(null);
+  const [handing, setHanding] = useState<Member | null>(null);
   const [editRole, setEditRole] = useState<Role>("member");
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -155,6 +158,9 @@ export function MembersTable({
                   {(close) => (
                     <>
                       <MenuItem onClick={() => { close(); setEditRole(m.role); setEditing(m); }}>Change role{showRates ? " or rate" : ""}</MenuItem>
+                      {isOwner && m.status === "active" && m.role !== "client_viewer" && (
+                        <MenuItem onClick={() => { close(); setHanding(m); }}>Make owner</MenuItem>
+                      )}
                       {m.status === "active" ? (
                         <MenuItem danger onClick={() => { close(); run(() => setMemberStatusAction(slug, m.membershipId, "deactivated")); }}>
                           <UserMinus className="h-4 w-4" /> Remove access
@@ -180,13 +186,39 @@ export function MembersTable({
             </div>
             <Badge tone="warning">Pending</Badge>
             {canManage && (
-              <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => revokeInviteAction(slug, i.id))}>
-                Withdraw
-              </Button>
+              <div className="flex gap-1">
+                <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => resendInviteAction(slug, i.id))}>
+                  Resend
+                </Button>
+                <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => revokeInviteAction(slug, i.id))}>
+                  Withdraw
+                </Button>
+              </div>
             )}
           </li>
         ))}
       </ul>
+
+      <Dialog
+        open={Boolean(handing)}
+        onClose={() => setHanding(null)}
+        title={handing ? `Make ${handing.name} the owner?` : ""}
+        description="They get full control, including settings and deleting the workspace. You stay on as an admin. Only they can hand it back."
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setHanding(null)}>Cancel</Button>
+          <Button
+            disabled={pending}
+            onClick={() => {
+              const m = handing!;
+              setHanding(null);
+              run(() => transferOwnershipAction(slug, m.membershipId));
+            }}
+          >
+            Make owner
+          </Button>
+        </div>
+      </Dialog>
 
       <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} title={editing ? `Edit ${editing.name}` : ""}>
         {editing && (

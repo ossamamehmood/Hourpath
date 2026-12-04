@@ -35,7 +35,9 @@ import {
   uuid,
 } from "@/lib/validation";
 import { PROJECT_COLORS } from "@/lib/format";
-import { ROLE_LABEL } from "@/lib/roles";
+import { isEmailConfigured } from "@/server/email";
+import { invitationEmail } from "@/server/email-templates";
+import type { Role } from "@/lib/roles";
 
 const done = (message?: string, data?: Record<string, unknown>): ActionState => ({ ok: true, message, data, at: Date.now() });
 const refresh = (slug: string, sub = "") => revalidatePath(`/app/${slug}${sub}`, "layout");
@@ -179,20 +181,68 @@ export async function inviteAction(slug: string, _: ActionState, fd: FormData): 
       .object({ email: emailSchema, role: roleSchema, clientId: optionalUuid })
       .parse({ email: str(fd, "email"), role: str(fd, "role"), clientId: str(fd, "clientId") });
     const user = await getSessionUser();
-    const res = await inWorkspace(slug, async (tx, ctx) => ({ ...(await ws.createInvitation(tx, ctx, input)), workspaceName: ctx.workspace.name }));
+    const res = await inWorkspace(slug, async (tx, ctx) => ({ ...(await ws.createInvitation(tx, ctx, input)),
+      workspaceName: ctx.workspace.name,
+      clientName: input.clientId ? ((await tx.one<{ name: string }>(`SELECT name FROM clients WHERE id = $1`, [input.clientId]))?.name ?? null) : null,
+    }));
     const link = `${appUrl()}/invite/${res.token}`;
-    const mail = await sendEmail({
-      to: input.email,
-      subject: `${user?.name ?? "Someone"} invited you to ${res.workspaceName} on HourPath`,
-      heading: `Join ${res.workspaceName} on HourPath`,
-      body: `${user?.name ?? "A teammate"} invited you as ${ROLE_LABEL[input.role].toLowerCase()}. The invitation is valid for 7 days.`,
-      cta: { label: "Accept invitation", href: link },
-    });
+    const mail = await sendEmail(
+      invitationEmail({ to: input.email, inviter: user?.name ?? "A teammate", workspace: res.workspaceName, role: input.role, clientName: res.clientName, link }),
+    );
     refresh(slug, "/team");
     return done(mail.ok ? `Invitation sent to ${input.email}` : "Invitation created. Email isn't configured, so share the link yourself.", {
       link,
       emailed: mail.ok && !("devLink" in mail && mail.devLink),
     });
+  });
+}
+
+/** Sends a fresh link (the old one stops working) to the same address and role. */
+export async function resendInviteAction(slug: string, id: string): Promise<ActionState> {
+  return runAction(async () => {
+    const user = await getSessionUser();
+    const res = await inWorkspace(slug, async (tx, ctx) => {
+      const old = await tx.one<{ email: string; role: Role; client_id: string | null; client_name: string | null }>(
+        `SELECT i.email, i.role, i.client_id, c.name AS client_name FROM invitations i LEFT JOIN clients c ON c.id = i.client_id
+          WHERE i.id = $1 AND i.workspace_id = $2 AND i.accepted_at IS NULL AND i.revoked_at IS NULL`,
+        [uuid.parse(id), ctx.workspace.id],
+      );
+      if (!old) throw new UserError("That invitation was already used or withdrawn.");
+      const inv = await ws.createInvitation(tx, ctx, { email: old.email, role: old.role, clientId: old.client_id ?? undefined });
+      return { ...inv, email: old.email, role: old.role, clientName: old.client_name, workspaceName: ctx.workspace.name };
+    });
+    const link = `${appUrl()}/invite/${res.token}`;
+    const mail = await sendEmail(invitationEmail({ to: res.email, inviter: user?.name ?? "A teammate", workspace: res.workspaceName, role: res.role, clientName: res.clientName, link }));
+    refresh(slug, "/team");
+    return done(mail.ok ? `New invitation sent to ${res.email}` : "New link ready. Email isn't set up, so share it yourself.", { link });
+  });
+}
+
+export async function leaveWorkspaceAction(slug: string): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => ws.leaveWorkspace(tx, ctx));
+    revalidatePath("/app", "layout");
+    return done("You left the workspace");
+  });
+}
+
+export async function transferOwnershipAction(slug: string, membershipId: string): Promise<ActionState> {
+  return runAction(async () => {
+    await inWorkspace(slug, (tx, ctx) => ws.transferOwnership(tx, ctx, uuid.parse(membershipId)));
+    revalidatePath(`/app/${slug}`, "layout");
+    return done("Ownership handed over. You're an admin now.");
+  });
+}
+
+/** Join from the invitations list in the app (onboarding or Account). */
+export async function joinInvitationAction(id: string): Promise<ActionState> {
+  return runAction(async () => {
+    const user = await requireUser();
+    const res = await withSystem((tx) =>
+      ws.acceptInvitationById(tx, uuid.parse(id), { id: user.id, email: user.email, emailVerified: user.emailVerified || !isEmailConfigured() }),
+    );
+    revalidatePath("/app", "layout");
+    return done("You're in", { slug: res.slug });
   });
 }
 

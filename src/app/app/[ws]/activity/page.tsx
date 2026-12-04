@@ -14,6 +14,8 @@ const LABEL: Record<string, string> = {
   "member.role_changed": "changed someone's role",
   "member.deactivated": "removed someone's access",
   "member.reactivated": "restored someone's access",
+  "member.left": "left the workspace",
+  "workspace.ownership_transferred": "handed the workspace to a new owner",
   "client.created": "added a client",
   "client.updated": "edited a client",
   "client.archived": "archived a client",

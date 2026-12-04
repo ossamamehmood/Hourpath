@@ -5,6 +5,12 @@ import { requireUser } from "@/server/auth/session";
 import { myWorkspaces } from "@/server/pages/context";
 import { AvatarUploader } from "@/components/app/avatar-uploader";
 import { OnboardingForm } from "./onboarding-form";
+import { OnboardingChoice } from "./onboarding-choice";
+import { PendingInvites } from "@/components/app/pending-invites";
+import { withSystem } from "@/server/db/context";
+import { myPendingInvitations } from "@/server/services/workspace";
+import { isEmailConfigured } from "@/server/email";
+import { ResendVerificationForm } from "@/app/(auth)/forms";
 
 export const metadata = { title: "Set up your workspace" };
 
@@ -14,6 +20,35 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/app/o
   const { new: isNew } = await searchParams;
   if (list.length && !isNew) redirect(`/app/${list[0].slug}`);
   const first = user.name.split(" ")[0];
+  const verified = user.emailVerified || !isEmailConfigured();
+  const invites = verified ? await withSystem((tx) => myPendingInvitations(tx, user.email)) : [];
+  const joinPanel = (
+    <div className="grid gap-5">
+      {invites.length > 0 ? (
+        <>
+          <p className="text-sm text-muted">You have {invites.length === 1 ? "an invitation" : `${invites.length} invitations`} waiting.</p>
+          <PendingInvites
+            invites={invites.map((i) => ({ id: i.id, workspace: i.workspace_name, role: i.role, clientName: i.client_name, inviter: i.inviter_name }))}
+          />
+        </>
+      ) : (
+        <div className="grid gap-3 text-sm">
+          <p className="font-medium">You join a team by invitation.</p>
+          <p className="text-muted">
+            Ask the person who runs the workspace to invite <span className="font-medium text-fg">{user.email}</span> from their Team page. They pick your role
+            (employee, freelancer, client viewer and so on), so you don&apos;t have to choose one here.
+          </p>
+          <p className="text-muted">The invitation shows up right here and in your inbox. Come back to this page, or open the link in the email.</p>
+        </div>
+      )}
+      {!verified && (
+        <div className="grid gap-3 rounded-2xl border border-line bg-sunken p-4 text-sm">
+          <p className="text-muted">Confirm your email first. Invitations sent to it show here once it&apos;s confirmed.</p>
+          <ResendVerificationForm />
+        </div>
+      )}
+    </div>
+  );
   return (
     <div className="min-h-dvh bg-bg">
       <header className="flex items-center justify-between px-6 py-5 sm:px-10">
@@ -26,7 +61,7 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/app/o
       </header>
       <main id="main" className="mx-auto grid max-w-5xl gap-12 px-6 pb-20 pt-6 sm:px-10 lg:grid-cols-[1fr_440px] lg:pt-16">
         <section>
-          <p className="eyebrow">Step 1 of 2: your workspace</p>
+          <p className="eyebrow">Getting started</p>
           <h1 className="mt-3 font-display text-[44px] font-semibold leading-[1.02] md:text-[56px]">
             {list.length ? "A new workspace." : `Welcome, ${first}.`}
             <br />
@@ -56,7 +91,11 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/app/o
           </div>
         </section>
         <section className="rounded-2xl border border-line bg-raised p-6 shadow-2 sm:p-8">
-          <OnboardingForm suggestedName={`${first}'s Studio`} />
+          <OnboardingChoice
+            initial={invites.length ? "join" : "create"}
+            create={<OnboardingForm suggestedName={`${first}'s Studio`} />}
+            join={joinPanel}
+          />
         </section>
       </main>
     </div>
