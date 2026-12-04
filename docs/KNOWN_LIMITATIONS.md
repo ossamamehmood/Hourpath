@@ -7,7 +7,7 @@ Honest list of what isn't done or isn't possible in this release.
 | Item | Status | What's needed |
 |---|---|---|
 | Database in production | App pages need `DATABASE_URL` | Add Neon from Vercel → Storage and connect it to `hourpath` |
-| Real email delivery | Without Resend, verification/reset/invite emails can't be sent in production. Invites still show a copyable link | Add Resend from Vercel Marketplace. Until a domain is verified in Resend, it only delivers to the Resend account owner's address |
+| Real email delivery | Without an email provider, verification/reset/invite emails can't be sent in production. Invites still show a copyable link | Set SMTP_USER and SMTP_PASS (a Gmail app password, no domain needed, about 500 emails a day), or add Resend with a verified domain |
 | Design Intelligence | Not accessed (private repo, access denied to the build session) | Grant access; see `DESIGN_INTELLIGENCE_INTEGRATION.md` |
 | Brand clearance | Social handles, GitHub org and trademark databases not checked directly; hourpath.com is taken | Manual checks listed in `BRAND_NAME_CLEARANCE.md` |
 

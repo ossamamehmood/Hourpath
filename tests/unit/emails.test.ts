@@ -3,7 +3,16 @@ import { setupDb, makeUser, makeWorkspace, asUser } from "./helpers";
 import { withSystem } from "@/server/db/context";
 import { flushNotificationEmails, notify } from "@/server/services/notifications";
 import { TEMPLATES, SAMPLE_TITLES, notificationEmail } from "@/server/email-templates";
-import { render } from "@/server/email";
+import { render, sendEmail, emailProvider } from "@/server/email";
+
+const smtpSent: Record<string, unknown>[] = [];
+const smtpOptions: Record<string, unknown>[] = [];
+vi.mock("nodemailer", () => ({
+  createTransport: (opts: Record<string, unknown>) => {
+    smtpOptions.push(opts);
+    return { sendMail: async (m: Record<string, unknown>) => (smtpSent.push(m), { messageId: "<m1@gmail>" }) };
+  },
+}));
 
 beforeAll(async () => {
   await setupDb();
@@ -12,6 +21,8 @@ beforeAll(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.RESEND_API_KEY;
+  delete process.env.SMTP_USER;
+  delete process.env.SMTP_PASS;
 });
 
 describe("notification emails", () => {
@@ -53,5 +64,19 @@ describe("notification emails", () => {
     await withSystem((tx) => flushNotificationEmails(tx));
     const mine = sent.filter((m) => m.to[0] === owner.email || m.to[0] === quiet.email);
     expect(mine).toEqual([expect.objectContaining({ to: [owner.email], subject: "Logo is at 80% of its 10h budget" })]);
+  });
+
+  it("sends through Gmail with an app password when no Resend key is set", async () => {
+    expect(emailProvider()).toBeNull();
+    process.env.SMTP_USER = "studio.hourpath@gmail.com";
+    process.env.SMTP_PASS = "abcd efgh ijkl mnop";
+    expect(emailProvider()).toBe("smtp");
+    const res = await sendEmail({ to: "client@example.test", subject: "Hi", heading: "Hello", body: "Body", cta: { label: "Open", href: "https://e.test/x" } });
+    expect(res).toEqual({ ok: true, id: "<m1@gmail>" });
+    expect(smtpOptions[0]).toMatchObject({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: "studio.hourpath@gmail.com", pass: "abcdefghijklmnop" } });
+    expect(smtpSent[0]).toMatchObject({ from: "HourPath <studio.hourpath@gmail.com>", to: "client@example.test", subject: "Hi" });
+    expect(String(smtpSent[0].text)).toContain("Open: https://e.test/x");
+    process.env.RESEND_API_KEY = "re_test";
+    expect(emailProvider()).toBe("resend");
   });
 });

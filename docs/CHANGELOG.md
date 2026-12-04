@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.0 (December 4, 2026)
+
+### Added
+
+- **Email without a domain.** HourPath can now send through a Gmail account with an app password. Set SMTP_USER and SMTP_PASS in Vercel and every email (verification, password reset, invites, notifications, digests, reminders) goes out from that address to anyone, up to about 500 a day. Other SMTP servers work too through SMTP_HOST and SMTP_PORT. Resend still works and wins when both are set.
+
+### Changed
+
+- Settings → Email shows the Gmail steps, with a link to Google's app passwords page, and its list no longer shows each number twice.
+
 ## 2.1.0 (December 3, 2026)
 
 ### Added
