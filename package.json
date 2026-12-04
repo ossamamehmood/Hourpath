@@ -21,7 +21,7 @@
     "lucide-react": "^1.86.0",
     "motion": "^14.14.0",
     "next": "16.4.6",
-    "nodemailer": "^7.0.13",
+    "nodemailer": "^10.6.3",
     "pdf-lib": "^1.17.1",
     "postgres": "^4.2.0",
     "react": "19.3.1",
