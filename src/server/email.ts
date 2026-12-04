@@ -12,9 +12,16 @@ export type Email = {
   footer?: string;
 };
 
-/** True when real emails can go out (Resend connected). */
+/** Which way real emails go out, if any. Resend wins when both are set. */
+export function emailProvider(): "resend" | "smtp" | null {
+  if (process.env.RESEND_API_KEY) return "resend";
+  if (process.env.SMTP_USER && process.env.SMTP_PASS) return "smtp";
+  return null;
+}
+
+/** True when real emails can go out (Resend, or Gmail and other SMTP). */
 export function isEmailConfigured() {
-  return Boolean(process.env.RESEND_API_KEY);
+  return emailProvider() !== null;
 }
 
 export type SendResult = { ok: true; id?: string; devLink?: string } | { ok: false; reason: string };
@@ -44,28 +51,71 @@ export function render({ heading, body, cta, facts, footer }: Email) {
   </table></td></tr></table></body></html>`;
 }
 
+function plainText(email: Email) {
+  return `${email.heading}\n\n${email.body}${email.facts?.length ? `\n\n${email.facts.map(([k, v]) => `${k}: ${v}`).join("\n")}` : ""}${email.cta ? `\n\n${email.cta.label}: ${email.cta.href}` : ""}`;
+}
+
+type Transport = { sendMail(m: Record<string, unknown>): Promise<{ messageId?: string }> };
+let smtp: Transport | null = null;
+
 /**
- * Sends through Resend's HTTP API (installed from the Vercel Marketplace).
- * Without RESEND_API_KEY in development the link is logged instead.
+ * Gmail (or any SMTP server) with an app password. No domain needed:
+ * mail goes out from the Gmail address itself, to anyone.
+ */
+async function smtpTransport(): Promise<Transport> {
+  if (smtp) return smtp;
+  const nodemailer = await import("nodemailer");
+  const port = Number(process.env.SMTP_PORT ?? 465);
+  smtp = nodemailer.createTransport({
+    host: process.env.SMTP_HOST ?? "smtp.gmail.com",
+    port,
+    secure: port === 465,
+    // Google shows app passwords in groups of four; the spaces aren't part of it.
+    auth: { user: process.env.SMTP_USER!, pass: process.env.SMTP_PASS!.replace(/\s+/g, "") },
+  }) as unknown as Transport;
+  return smtp;
+}
+
+/**
+ * Sends through Resend's HTTP API, or through SMTP (Gmail) when that's what is set up.
+ * With neither in development the link is logged instead.
  */
 export async function sendEmail(email: Email): Promise<SendResult> {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) {
+  const provider = emailProvider();
+  if (!provider) {
     if (process.env.NODE_ENV !== "production" || process.env.HP_EMAIL_DEV_LOG === "1") {
       console.info(`[email:dev] to=${email.to} subject="${email.subject}" link=${email.cta?.href ?? "-"}`);
       return { ok: true, devLink: email.cta?.href };
     }
-    return { ok: false, reason: "Email is not configured yet (RESEND_API_KEY missing)." };
+    return { ok: false, reason: "Email is not configured yet." };
   }
+
+  if (provider === "smtp") {
+    try {
+      const t = await smtpTransport();
+      const info = await t.sendMail({
+        from: process.env.EMAIL_FROM ?? `HourPath <${process.env.SMTP_USER}>`,
+        to: email.to,
+        subject: email.subject,
+        html: render(email),
+        text: plainText(email),
+      });
+      return { ok: true, id: info.messageId };
+    } catch (err) {
+      console.error(`[email] SMTP error: ${String((err as Error)?.message ?? err).slice(0, 300)}`);
+      return { ok: false, reason: "We couldn't send the email. Please try again shortly." };
+    }
+  }
+
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: process.env.EMAIL_FROM ?? "HourPath <onboarding@resend.dev>",
       to: [email.to],
       subject: email.subject,
       html: render(email),
-      text: `${email.heading}\n\n${email.body}${email.facts?.length ? `\n\n${email.facts.map(([k, v]) => `${k}: ${v}`).join("\n")}` : ""}${email.cta ? `\n\n${email.cta.label}: ${email.cta.href}` : ""}`,
+      text: plainText(email),
     }),
   });
   if (!res.ok) {

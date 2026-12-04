@@ -37,7 +37,7 @@ scripts/migrate.mjs    Applies migrations at build time when DATABASE_URL exists
 src/server/db/         Driver layer (postgres.js / PGlite) and RLS context (withUser / withSystem)
 src/server/auth/       Sessions
 src/server/services/   Business logic: auth, workspace, time, reports, share, screenshots, audit, notifications
-src/server/*.ts        crypto, vault (AES-GCM), email (Resend), rate limit, export (CSV/PDF), request helpers
+src/server/*.ts        crypto, vault (AES-GCM), email (Gmail/SMTP or Resend), rate limit, export (CSV/PDF), request helpers
 src/app/(marketing)/   Landing, privacy, terms
 src/app/(auth)/        Sign up, sign in, reset, verify, invites
 src/app/app/           The application and its server actions (actions.ts)

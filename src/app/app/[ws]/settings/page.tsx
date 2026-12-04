@@ -100,16 +100,22 @@ export default async function SettingsPage({ params }: PageProps<"/app/[ws]/sett
           description={
             isEmailConfigured()
               ? "Email is on. Every notification below is also emailed, unless the person turned copies off in Account settings."
-              : "Email isn't set up yet, so these show only in the app. Add a Resend API key to switch them all on; nothing else changes."
+              : "Email isn't set up yet, so these show only in the app. Connect a Gmail account to switch them all on. No domain needed."
           }
         />
         <div className="grid gap-4 px-5 pb-5">
           {!isEmailConfigured() && (
-            <ol className="grid gap-1.5 rounded-2xl border border-line bg-sunken p-4 text-[13px] text-muted">
-              <li>1. In Vercel, open the project, then Integrations, and add Resend (free plan).</li>
-              <li>2. It adds RESEND_API_KEY for you. Redeploy once.</li>
-              <li>3. Without your own domain, Resend only delivers to your own address: good for testing.</li>
-              <li>4. With a domain, verify it in Resend and set EMAIL_FROM, for example &quot;HourPath &lt;hello@yourdomain.com&gt;&quot;.</li>
+            <ol className="grid list-decimal gap-1.5 rounded-2xl border border-line bg-sunken p-4 pl-9 text-[13px] text-muted marker:text-ink">
+              <li>Turn on 2-Step Verification for the Google account you want to send from (a new Gmail just for HourPath works well).</li>
+              <li>
+                Open{" "}
+                <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener" className="font-medium text-ink underline underline-offset-2">
+                  Google app passwords
+                </a>
+                , create one called HourPath and copy the 16 letters.
+              </li>
+              <li>In Vercel, open the project, then Settings, then Environment Variables. Add SMTP_USER (the Gmail address) and SMTP_PASS (the app password).</li>
+              <li>Redeploy once. Emails then go out from that address to anyone, up to about 500 a day.</li>
             </ol>
           )}
           <ul className="grid gap-1.5 sm:grid-cols-2">

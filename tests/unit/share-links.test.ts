@@ -49,7 +49,7 @@ describe("all-time client links", () => {
     expect(r2.report.entries).toHaveLength(3);
 
     // Time tracked after the link was made shows up too.
-    await asUser(s.owner.id, s.slug, (tx, ctx) => createManualEntry(tx, ctx, { projectId: s.project, startedAt: daysAgo(0, 1), endedAt: daysAgo(0, 2), clientRequestId: rid() }));
+    await asUser(s.owner.id, s.slug, (tx, ctx) => createManualEntry(tx, ctx, { projectId: s.project, startedAt: daysAgo(2, 1), endedAt: daysAgo(2, 2), clientRequestId: rid() }));
     const r3 = await withSystem((tx) => openPublicReport(tx, all.token, { ipHash: "a", userAgent: "Chrome" }));
     if (r3.status !== "ok") throw new Error("expected report");
     expect(r3.report.totals.seconds).toBe(4 * 3600);

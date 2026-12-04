@@ -29,8 +29,10 @@ Preview URLs are protected by Vercel Authentication. The production URL is publi
 | Name | Where | Set by | Purpose |
 |---|---|---|---|
 | `DATABASE_URL` (+ `DATABASE_URL_UNPOOLED`) | all | Neon integration | Postgres connection |
-| `RESEND_API_KEY` | all | Resend integration | Sending email |
-| `EMAIL_FROM` | production | you (optional) | Sender, e.g. `HourPath <hello@yourdomain>` after verifying a domain in Resend |
+| `SMTP_USER`, `SMTP_PASS` | production | you | Sending email through Gmail with an app password. No domain needed |
+| `SMTP_HOST`, `SMTP_PORT` | production | you (optional) | Another SMTP server. Defaults to `smtp.gmail.com` and `465` |
+| `RESEND_API_KEY` | all | Resend integration (optional) | Sending email through Resend instead. Needs a verified domain to reach anyone but you. Wins over SMTP when both are set |
+| `EMAIL_FROM` | production | you (optional) | Sender, e.g. `HourPath <hello@yourdomain>`. With Gmail it defaults to `HourPath <SMTP_USER>` |
 | `AUTH_SECRET` | production, preview | set | HMAC for hashed IPs |
 | `SCREENSHOT_ENCRYPTION_KEY` | production, preview | set | AES-256 key for captures. **Never rotate without a migration**: old captures become unreadable |
 | `CRON_SECRET` | production | set | Authorises the daily cron |
@@ -55,7 +57,7 @@ npm install
 npm run dev            # uses an in-process Postgres (PGlite) in .data/ when DATABASE_URL is unset
 ```
 
-Emails print their links to the terminal when `RESEND_API_KEY` is unset.
+Emails print their links to the terminal when no email provider is set.
 
 ## Health check
 

@@ -136,7 +136,7 @@ Start a timer, pick the client and project, and every hour lands in the right ti
 - Install on your phone from the browser: home-screen icon, full screen, shortcuts to the timer and timesheet, offline page.
 - Invoices from tracked time: ready-to-bill list, editable drafts, numbering, tax and discount, PDF, paid and overdue tracking, and locked billed time.
 - Budget alerts at 80% and 100%, reminders for timers left running, and an optional automatic stop.
-- Email templates for every notification, plus a weekly client digest and Friday timesheet reminder (switch on with Resend).
+- Email templates for every notification, plus a weekly client digest and Friday timesheet reminder (switch on with a Gmail app password, no domain needed, or Resend).
 - Client portal for clients you invite: live hours, people, bills and budgets, a read-only timesheet, weekly sign-off, and comments on any 10-minute slot (including asking for time to be removed).
 
 **Team**
