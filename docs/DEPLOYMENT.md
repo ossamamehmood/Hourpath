@@ -36,7 +36,8 @@ Only `main` deploys (`git.deploymentEnabled` in `vercel.json`). Branches and pul
 | `RESEND_API_KEY` | all | Resend integration (optional) | Sending email through Resend instead. Needs a verified domain to reach anyone but you. Wins over SMTP when both are set |
 | `EMAIL_FROM` | production | you (optional) | Sender, e.g. `HourPath <hello@yourdomain>`. With Gmail it defaults to `HourPath <SMTP_USER>` |
 | `AUTH_SECRET` | production, preview | set | HMAC for hashed IPs |
-| `SCREENSHOT_ENCRYPTION_KEY` | production, preview | set | AES-256 key for captures. **Never rotate without a migration**: old captures become unreadable |
+| `SCREENSHOT_ENCRYPTION_KEY` | production, preview | set | AES-256 key for captures. **Never rotate without a migration**: old captures become unreadable. Workspace backups use a key derived from it unless `BACKUP_ENCRYPTION_KEY` is set |
+| `BACKUP_ENCRYPTION_KEY` | production (optional) | you | Own key for `.hourpath` backups (32 bytes, base64). Changing it, or the screenshot key when this isn't set, makes older backups unreadable |
 | `CRON_SECRET` | production | set | Authorises the daily cron |
 | `NEXT_PUBLIC_APP_URL` | production | set | `https://hourpath.vercel.app`, used in email and share links |
 

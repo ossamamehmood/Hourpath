@@ -7,6 +7,7 @@ import { AvatarUploader } from "@/components/app/avatar-uploader";
 import { OnboardingForm } from "./onboarding-form";
 import { OnboardingChoice } from "./onboarding-choice";
 import { PendingInvites } from "@/components/app/pending-invites";
+import { RestoreBackup } from "@/components/app/restore-backup";
 import { withSystem } from "@/server/db/context";
 import { myPendingInvitations } from "@/server/services/workspace";
 import { isEmailConfigured } from "@/server/email";
@@ -93,7 +94,12 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/app/o
         <section className="rounded-2xl border border-line bg-raised p-6 shadow-2 sm:p-8">
           <OnboardingChoice
             initial={invites.length ? "join" : "create"}
-            create={<OnboardingForm suggestedName={`${first}'s Studio`} />}
+            create={
+              <div className="grid gap-6">
+                <OnboardingForm suggestedName={`${first}'s Studio`} />
+                <RestoreBackup />
+              </div>
+            }
             join={joinPanel}
           />
         </section>

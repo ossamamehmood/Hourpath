@@ -103,7 +103,8 @@ const FAQ = [
   ["What happens if I close the tab while a timer runs?", "Nothing is lost. The timer lives on our server, not in your tab. Reopen HourPath on any device and it's still running."],
   ["Can a client see other clients' work?", "No. Each client link is scoped to one client or project and a date range, with an unguessable address, an optional password and an expiry date. You can revoke it at any time."],
   ["Who can see hourly rates?", "Owners, admins and project managers. Employees and freelancers never see rates or amounts, and client links only show amounts if you switch that on."],
-  ["How do I get my data out?", "Every report exports to CSV and PDF. You can delete a workspace, or your account, from settings."],
+  ["How do I get my data out?", "Every report exports to CSV and PDF, and owners can download the whole workspace as an encrypted backup that only HourPath can open. If you delete a workspace and come back later, restore it from that file in a minute."],
+  ["How do people join, and who decides their role?", "Whoever runs the workspace invites people by email and picks their role: admin, project manager, team lead, employee, freelancer or client viewer. Nobody chooses their own role, and it can be changed or removed at any time."],
   ["Is it really free?", "Yes, during early access. Before any paid plan starts we'll tell workspace owners at least 60 days ahead, and nothing will be charged without you choosing a plan."],
 ];
 
@@ -279,7 +280,7 @@ export default function HomePage() {
                   Paid plans will be priced per active person. Owners will hear about pricing at least 60 days before it applies, and nothing is charged until you pick a plan.
                 </p>
                 <ul className="mt-6 grid gap-2.5 text-[14px] text-muted">
-                  {["No card needed now", "Keep your data if you leave", "Export everything, any time"].map((t) => (
+                  {["No card needed now", "Keep your data if you leave", "Encrypted backups of everything"].map((t) => (
                     <li key={t} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />{t}</li>
                   ))}
                 </ul>

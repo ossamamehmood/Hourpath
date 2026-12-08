@@ -40,6 +40,8 @@ export type AuditAction =
   | "time.deleted_for_other"
   | "time.slot_deleted"
   | "export.workspace"
+  | "export.backup"
+  | "workspace.restored"
   | "invoice.created"
   | "invoice.updated"
   | "invoice.issued"

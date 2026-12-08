@@ -37,7 +37,7 @@ Start a timer, pick the client and project, and every hour lands in the right ti
   <img alt="HourPath film: a tracked hour goes from the timer to the budget to the client's report. Click to watch with sound." src="docs/assets/hourpath-film-teaser.gif" width="100%" />
 </a>
 
-<p align="center"><a href="public/film/hourpath-film.mp4"><b>Watch the film with sound</b></a> (54 seconds)</p>
+<p align="center"><a href="public/film/hourpath-film.mp4"><b>Watch the film with sound</b></a> (54 seconds, with captions)</p>
 
 ## A look inside
 
@@ -139,7 +139,13 @@ Start a timer, pick the client and project, and every hour lands in the right ti
 - Email templates for every notification, plus a weekly client digest and Friday timesheet reminder (switch on with a Gmail app password, no domain needed, or Resend).
 - Client portal for clients you invite: live hours, people, bills and budgets, a read-only timesheet, weekly sign-off, and comments on any 10-minute slot (including asking for time to be removed).
 
+**Your data**
+- Encrypted workspace backups: owners and admins download a `.hourpath` file that only HourPath can open (AES-256-GCM, server-held key). Edited files are refused.
+- Restore a deleted workspace from its backup later, from Account or while signing up again. Only someone who was its owner or admin, with the same confirmed email, can restore it.
+- A readable JSON copy too, for moving your data to other tools.
+
 **Team**
+- Nobody picks their own role. You choose it when you invite someone, and you can change it, remove access or hand over ownership any time. Invitations wait inside the app for people who signed up on their own.
 - Seven roles, enforced on the server and again inside the database:
 
 | Role | Can do |
@@ -184,7 +190,9 @@ Security is built into the data layer, not added on top.
 
 - **Tenant isolation in the database.** Row Level Security is enabled and forced on every table. The app runs each query as a role that can't bypass it, so a bug in app code can't leak another workspace's data.
 - **Accounts.** scrypt password hashing, database sessions that store only a hash of the token, `__Host-` cookies, and single-use hashed email tokens.
-- **Abuse limits.** Rate limits on sign-in, sign-up, password reset, share-link passwords and uploads.
+- **Abuse limits.** Rate limits on sign-in, sign-up, password reset, invitations, backups, share-link passwords and uploads.
+- **Encrypted backups.** Workspace backups are sealed with AES-256-GCM using a key only the server holds, and authenticated end to end, so a changed or foreign file is refused.
+- **Audited.** A full security review in 3.0 closed an open-redirect edge case, invite-email abuse and a missing-secret fallback. Findings are listed in [docs/SECURITY.md](docs/SECURITY.md#security-audit-30).
 - **Headers.** A Content Security Policy that only allows this site, no framing, HSTS, nosniff, and a strict referrer policy.
 - **Privacy.** IP addresses are only stored as keyed hashes. Share links are `noindex` and never cached.
 - **Checked in CI.** A security test suite runs on every pull request, and the end-to-end journey fails on any CSP violation.

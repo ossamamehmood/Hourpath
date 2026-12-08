@@ -1,4 +1,5 @@
 "use server";
+import { safeNext } from "@/lib/safe-next";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { runAction, str, type ActionState } from "@/server/actions";
@@ -10,12 +11,6 @@ import { withSystem, withUser } from "@/server/db/context";
 import { acceptInvitation, listMyWorkspaces } from "@/server/services/workspace";
 import { audit } from "@/server/services/audit";
 import { UserError } from "@/server/errors";
-
-/** Only allow same-site relative redirects. */
-function safeNext(next: string | undefined) {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return null;
-  return next;
-}
 
 async function landingFor(userId: string) {
   const list = await withUser(userId, (tx) => listMyWorkspaces(tx, userId));

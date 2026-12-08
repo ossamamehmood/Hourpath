@@ -8,6 +8,7 @@ import { withSystem, withUser } from "@/server/db/context";
 import { UserError } from "@/server/errors";
 import { requestMeta, appUrl } from "@/server/request";
 import { sendEmail } from "@/server/email";
+import { rateLimit } from "@/server/rate-limit";
 import { verifyPassword } from "@/server/crypto";
 import * as ws from "@/server/services/workspace";
 import * as time from "@/server/services/time";
@@ -175,12 +176,26 @@ export async function deleteWorkspaceAction(slug: string, _: ActionState, fd: Fo
 /* Members                                                                    */
 /* ------------------------------------------------------------------------- */
 
+/**
+ * Invitations send email from HourPath's own address, so they're limited:
+ * a confirmed email first, then at most 30 an hour and 100 a day per person.
+ * This keeps throwaway accounts from using HourPath to spam strangers.
+ */
+async function assertCanSendInvites(user: Awaited<ReturnType<typeof getSessionUser>>) {
+  if (!user) throw new UserError("Sign in first.");
+  if (isEmailConfigured() && !user.emailVerified) throw new UserError("Confirm your email before inviting people. Check your inbox for the link.");
+  const hour = await rateLimit(`invite-h:${user.id}`, 30, 3600);
+  const day = await rateLimit(`invite-d:${user.id}`, 100, 86400);
+  if (!hour || !day) throw new UserError("You've sent a lot of invitations. Try again a little later.");
+}
+
 export async function inviteAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
   return runAction(async () => {
     const input = z
       .object({ email: emailSchema, role: roleSchema, clientId: optionalUuid })
       .parse({ email: str(fd, "email"), role: str(fd, "role"), clientId: str(fd, "clientId") });
     const user = await getSessionUser();
+    await assertCanSendInvites(user);
     const res = await inWorkspace(slug, async (tx, ctx) => ({ ...(await ws.createInvitation(tx, ctx, input)),
       workspaceName: ctx.workspace.name,
       clientName: input.clientId ? ((await tx.one<{ name: string }>(`SELECT name FROM clients WHERE id = $1`, [input.clientId]))?.name ?? null) : null,
@@ -201,6 +216,7 @@ export async function inviteAction(slug: string, _: ActionState, fd: FormData): 
 export async function resendInviteAction(slug: string, id: string): Promise<ActionState> {
   return runAction(async () => {
     const user = await getSessionUser();
+    await assertCanSendInvites(user);
     const res = await inWorkspace(slug, async (tx, ctx) => {
       const old = await tx.one<{ email: string; role: Role; client_id: string | null; client_name: string | null }>(
         `SELECT i.email, i.role, i.client_id, c.name AS client_name FROM invitations i LEFT JOIN clients c ON c.id = i.client_id

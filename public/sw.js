@@ -6,7 +6,7 @@
  *    so the installed app opens fast.
  * Nothing else is stored, and API calls are never touched.
  */
-const VERSION = "hp-2.3.0";
+const VERSION = "hp-3.0.0";
 const STATIC = `${VERSION}-static`;
 const OFFLINE = "/offline.html";
 

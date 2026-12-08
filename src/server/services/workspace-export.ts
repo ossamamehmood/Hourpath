@@ -8,7 +8,7 @@ import { assertCan, type WsCtx } from "./workspace";
  * tasks, people, time, approvals, comments and invoices. Leaves out secrets
  * (password hashes, link tokens, device tokens) and screenshot images.
  */
-export async function exportWorkspace(tx: Tx, ctx: WsCtx) {
+export async function exportWorkspace(tx: Tx, ctx: WsCtx, kind: "json" | "backup" = "json") {
   assertCan(ctx, "workspace.manage");
   const ws = ctx.workspace.id;
   const q = <T>(sql: string) => tx.q<T>(sql, [ws]);
@@ -56,6 +56,6 @@ export async function exportWorkspace(tx: Tx, ctx: WsCtx) {
          FROM share_links WHERE workspace_id = $1`,
     ),
   };
-  await audit(tx, { workspaceId: ws, actorId: ctx.userId, action: "export.workspace", metadata: { entries: data.time_entries.length } });
+  await audit(tx, { workspaceId: ws, actorId: ctx.userId, action: kind === "backup" ? "export.backup" : "export.workspace", metadata: { entries: data.time_entries.length } });
   return data;
 }
