@@ -39,7 +39,7 @@ The service worker (`public/sw.js`, 2.1) never caches pages or API responses: pa
 
 ## Rate limiting
 
-Postgres-backed fixed windows: sign-up 8/h per IP; login 10/15min per account and 30/15min per IP; password reset 4/h per account and 10/h per IP; verification resend 5/h; share-link password 10/15min per IP and 60/h per link; captures 40/h; desktop code requests 20/h per IP, approvals 20/h per person, API calls 1,200/h per device.
+Postgres-backed fixed windows: sign-up 8/h per IP; login 10/15min per account and 30/15min per IP; password reset 4/h per account and 10/h per IP; verification resend 5/h; invitations 30/h and 100/day per person (and only after the inviter confirms their email); backups 10/h and restores 10/h per person; share-link password 10/15min per IP and 60/h per link; captures 40/h; desktop code requests 20/h per IP, approvals 20/h per person, API calls 1,200/h per device.
 
 ## Client links
 
@@ -80,7 +80,33 @@ Sign-ins (success and failure), password changes and resets, invitations, role c
 - Workspace deletion cascades every tenant table.
 - Account deletion removes personal data and sessions; shared-workspace time remains attributed to "Deleted user".
 
-## Backups
+## Workspace backups (3.0)
+
+Owners and admins can download an encrypted `.hourpath` file of the whole workspace (Settings → Backup and your data).
+
+- **Only this server can open it.** AES-256-GCM with a key that never leaves the server and isn't in the file: `BACKUP_ENCRYPTION_KEY` (32 bytes, base64) when set, otherwise derived from `SCREENSHOT_ENCRYPTION_KEY` with HKDF (`info = workspace-backup-v1`). Changing that key makes older backups unreadable.
+- **Tamper-proof.** The readable header (format, backup id, workspace name, date, key fingerprint) is the GCM additional data, so editing any byte, including the header, is refused. Files made by another server get a clear "different server" message from the key fingerprint.
+- **Only the right person can restore it.** The person restoring must have a confirmed email that was an owner or admin in the backup. A backup can't be restored while its workspace still exists. The restore builds a new workspace with new IDs; everyone else comes back with their old role but no access until the owner restores it; people without an account keep their name on their time as non-sign-in "former members".
+- **Safe to parse.** Uploads are capped at 4 MB, decompression at 200 MB (no gzip bombs), and the restore runs in one transaction, so a failure changes nothing. Time that would overlap a person's existing time is skipped, not duplicated.
+- Left out: screenshot images, activity samples, passwords, sessions, device tokens, link tokens and share links.
+
+## Security audit (3.0)
+
+Reviewed every route handler, server action, service query and header. Findings and fixes:
+
+| Area | Finding | Fix |
+|---|---|---|
+| Sign-in redirects | `?next=` accepted `/\evil.com` and `/<tab>/evil.com`, which browsers turn into another site (open redirect) | One `safeNext` that parses the URL and requires the same origin, used by sign-in, sign-up and the login page |
+| Invitations | No limit on invitation emails, so a throwaway account could send many emails from HourPath's address (spam, and Gmail's daily cap is shared by everyone) | Confirmed email required to invite; 30 an hour and 100 a day per person |
+| Secrets | IP hashing fell back to a built-in key if `AUTH_SECRET` was missing | Production now refuses to run that code without `AUTH_SECRET` |
+| SQL | Checked every query that builds SQL text | All dynamic parts are constants from code; user input is always a bound parameter |
+| Routes | Checked every `POST`/`DELETE` | Cookie-authenticated routes check `Origin`; desktop API uses bearer tokens only and sends no CORS headers; cron uses a constant-time secret check |
+| Uploads | Avatars, captures and backups | Size caps, magic-byte sniffing for images, `nosniff`, no SVG |
+| Dependencies | `npm audit` | 0 known vulnerabilities |
+
+Accepted, documented risks: `script-src 'unsafe-inline'` (Next.js inline bootstrap), sign-up says when an email is already registered (rate limited), and no 2FA yet.
+
+## Database backups
 
 Neon keeps point-in-time history for the database (window depends on the Neon plan; the free plan's window is short). For stronger protection: upgrade the Neon plan for longer restore windows, and export reports regularly. Restores are done from the Neon console by branching from a timestamp.
 

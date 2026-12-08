@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.0.0 (December 9, 2026)
+
+### Added
+
+- **Encrypted workspace backups.** Owners and admins download the whole workspace (clients, projects, tasks, people and roles, time, approvals, comments, invoices and settings) as a `.hourpath` file from Settings → Backup and your data. It's encrypted with AES-256-GCM using a key only the server holds, so the file is unreadable anywhere else, and any change to it is detected.
+- **Restore from a backup.** From Account, or while signing up again ("Start a workspace" → Restore a backup). The person restoring must have been an owner or admin of that workspace, with the same confirmed email. It comes back as a new workspace; teammates return with their old roles, waiting for the owner to restore their access; people who no longer have an account keep their name on their time. A backup can't be restored while its workspace still exists, and nobody's time is ever counted twice.
+- A readable JSON copy sits next to the backup for moving data to other tools.
+
+### Security
+
+- Full security audit. Findings and fixes are in docs/SECURITY.md: an open-redirect edge case on sign-in (`/\evil.com`, `/<tab>/evil.com`) is closed, invitation emails now need a confirmed email and are limited to 30 an hour and 100 a day per person, production refuses to hash IPs without `AUTH_SECRET`, and the invite link on the sign-up page is validated.
+- Backups and restores are rate limited, size capped and protected against decompression bombs.
+
+### Changed
+
+- The film: the logo and wordmark are now exactly centered on the brand and end screens (they sat about 30 to 60 pixels right of the tagline), the lime path lands precisely on the logo's stem, and the "Copy link" shot stays centered.
+- README and homepage describe backups, restores and how people join.
+
 ## 2.3.0 (December 4, 2026)
 
 ### Added

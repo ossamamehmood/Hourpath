@@ -15,8 +15,9 @@ export function sha256(value: string) {
 
 /** Keyed hash for values we want to correlate but not store raw (IP addresses). */
 export function hmac(value: string) {
-  const secret = process.env.AUTH_SECRET ?? "hourpath-dev-secret-change-me";
-  return createHmac("sha256", secret).update(value).digest("hex").slice(0, 32);
+  const secret = process.env.AUTH_SECRET;
+  if (!secret && process.env.NODE_ENV === "production") throw new Error("AUTH_SECRET is not configured.");
+  return createHmac("sha256", secret ?? "hourpath-dev-secret-change-me").update(value).digest("hex").slice(0, 32);
 }
 
 const N = 16384;

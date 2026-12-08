@@ -1,3 +1,4 @@
+import { buttonClass } from "@/components/ui/button-styles";
 import { requirePermission } from "@/server/pages/context";
 import { can } from "@/lib/roles";
 import { PageHeader, Panel, PanelHeader } from "@/components/ui/misc";
@@ -143,21 +144,37 @@ export default async function SettingsPage({ params }: PageProps<"/app/[ws]/sett
       </Panel>
       <Panel>
         <PanelHeader
-          title="Your data"
-          description="Download everything in this workspace as one JSON file: clients, projects, tasks, people, time, approvals, comments and invoices. Passwords, link tokens and screenshot images are left out."
-          action={
+          title="Backup and your data"
+          description="Everything in this workspace: clients, projects, tasks, people, time, approvals, comments and invoices. Screenshot images, passwords and link tokens are left out."
+        />
+        <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
+          <div className="grid content-start gap-2 rounded-2xl border border-line bg-sunken p-4">
+            <p className="text-sm font-medium">Encrypted backup</p>
+            <p className="text-[13px] text-muted">
+              A .hourpath file only HourPath can open. If you ever delete this workspace, an owner or admin can restore it from the file later, from Account or when signing up again.
+            </p>
+            <a
+              href={`/api/w/${ws}/export/backup`}
+              className={buttonClass("primary", "sm", "mt-1 w-fit")}
+            >
+              Download backup
+            </a>
+          </div>
+          <div className="grid content-start gap-2 rounded-2xl border border-line bg-sunken p-4">
+            <p className="text-sm font-medium">Readable copy</p>
+            <p className="text-[13px] text-muted">A plain JSON file you can open in other tools. Anyone who has it can read it, so store it somewhere safe.</p>
             <a
               href={`/api/w/${ws}/export/workspace`}
-              className="inline-flex h-9 items-center rounded-[10px] border border-line-strong bg-raised px-3.5 text-[13px] font-medium shadow-1 transition hover:border-[var(--signal-500)]"
+              className={buttonClass("secondary", "sm", "mt-1 w-fit")}
             >
-              Download everything
+              Download JSON
             </a>
-          }
-        />
+          </div>
+        </div>
       </Panel>
       {can(ctx.role, "workspace.delete") && (
         <Panel className="border-[color-mix(in_oklab,var(--danger)_35%,transparent)]">
-          <PanelHeader title="Delete workspace" description="Permanently deletes every client, project, time entry, share link and capture in this workspace. This can't be undone. Export your reports first." />
+          <PanelHeader title="Delete workspace" description="Permanently deletes every client, project, time entry, share link and capture in this workspace. This can't be undone. Download a backup first so you can restore it later." />
           <div className="px-5 pb-5">
             <DeleteWorkspaceForm slug={ws} name={w.name} />
           </div>

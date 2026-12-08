@@ -11,7 +11,7 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
   const sp = await searchParams;
   const next = typeof sp.next === "string" ? sp.next : undefined;
   const invite = typeof sp.invite === "string" ? sp.invite : undefined;
-  if (await getSessionUser()) redirect(invite ? `/invite/${invite}` : "/app");
+  if (await getSessionUser()) redirect(invite && /^[A-Za-z0-9_-]{20,100}$/.test(invite) ? `/invite/${invite}` : "/app");
   const inv = invite ? await withSystem((tx) => findInvitation(tx, invite)) : null;
   return (
     <>

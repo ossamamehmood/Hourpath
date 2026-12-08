@@ -30,6 +30,10 @@ Roles belong to a membership, not to an account. One person can be an owner in t
 | The owner wants to hand over | **Make owner** on Team (owner only). They become an admin; client viewers can't own a workspace |
 | An invite got lost | **Resend** on Team sends a fresh link and voids the old one |
 
+## Backups (3.0)
+
+Settings → Backup and your data: an encrypted `.hourpath` file (owners and admins) and a readable JSON copy. Restore from Account or onboarding. Rules: confirmed email that was an owner or admin in the backup; not while the workspace still exists; new IDs; teammates return deactivated with their roles; people without an account become former members; overlapping time is skipped. Not included: screenshot images, activity samples, share links, tokens.
+
 ## Features (implemented)
 
 **Accounts**: sign up, sign in, sign out, password reset (1h single-use link), email verification (24h), change password, sign out other devices, delete account. Sessions: 30 days, sliding, HttpOnly `__Host-` cookie.

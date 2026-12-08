@@ -61,12 +61,12 @@ body.render #ui{display:none}
 
   <!-- C: brand -->
   <div class="layer" id="C"><div class="cam" id="Ccam">
-    <svg id="Clogo" class="abs" viewBox="0 0 32 32" width="200" height="200" style="left:612px;top:330px;overflow:visible" fill="none">
+    <svg id="Clogo" class="abs" viewBox="0 0 32 32" width="200" height="200" style="left:554px;top:330px;overflow:visible" fill="none">
       <path id="Cstem" d="M9 4.75V27.25" stroke="#0b0c0a" stroke-width="3.5" stroke-linecap="round"/>
       <path id="Carch" d="M9 17.25c0-4.4 3.2-7.25 7.25-7.25s7 2.85 7 7.25v2.5" stroke="#0b0c0a" stroke-width="3.5" stroke-linecap="round"/>
       <circle id="Cnode" cx="23.25" cy="25.75" r="2.75" fill="#c3ea3b"/>
     </svg>
-    <div class="abs bric nowrap" id="Cword" style="left:818px;top:362px;font-size:156px;font-weight:650;letter-spacing:-.05em;line-height:1">hourpath</div>
+    <div class="abs bric nowrap" id="Cword" style="left:760px;top:362px;font-size:156px;font-weight:650;letter-spacing:-.05em;line-height:1">hourpath</div>
     <div class="title" id="Ctag" style="top:640px;font-size:52px;font-weight:560;color:var(--ink-800)"></div>
   </div></div>
 
@@ -143,12 +143,12 @@ body.render #ui{display:none}
 
   <!-- I: closer -->
   <div class="layer" id="I"><div class="cam" id="Icam">
-    <svg class="abs" viewBox="0 0 32 32" width="170" height="170" style="left:648px;top:300px;overflow:visible" fill="none">
+    <svg class="abs" viewBox="0 0 32 32" width="170" height="170" style="left:615px;top:300px;overflow:visible" fill="none">
       <path id="Istem" d="M9 4.75V27.25" stroke="#0b0c0a" stroke-width="3.5" stroke-linecap="round"/>
       <path id="Iarch" d="M9 17.25c0-4.4 3.2-7.25 7.25-7.25s7 2.85 7 7.25v2.5" stroke="#0b0c0a" stroke-width="3.5" stroke-linecap="round"/>
       <circle id="Inode" cx="23.25" cy="25.75" r="2.75" fill="#c3ea3b"/>
     </svg>
-    <div class="abs bric nowrap" id="Iword" style="left:822px;top:328px;font-size:132px;font-weight:650;letter-spacing:-.05em;line-height:1">hourpath</div>
+    <div class="abs bric nowrap" id="Iword" style="left:789px;top:328px;font-size:132px;font-weight:650;letter-spacing:-.05em;line-height:1">hourpath</div>
     <div class="title" id="Itag" style="top:600px;font-size:72px;font-weight:620;letter-spacing:-.05em"></div>
     <div class="abs nowrap" id="Isub" style="left:960px;top:690px;transform:translateX(-50%);font-size:26px;color:var(--ink-600)">Time tracking for agencies and studios.</div>
   </div></div>
@@ -251,8 +251,8 @@ function cursorAt(x, y, visible, pressT = -9, t = 0) {
 const P = $('pathLine'), PH = $('pathHead');
 const PATHS = [
   // [start, end, d] : the line draws in over the first half and leaves over the second
-  [9.25, 10.2, 'M -80 820 C 260 820 420 520 668 500'],
-  [45.8, 46.75, 'M 2000 820 C 1500 820 1100 470 696 445'],
+  [9.25, 10.2, 'M -80 820 C 230 820 370 520 596 498'],
+  [45.8, 46.75, 'M 2000 820 C 1500 820 1060 450 645 419'],
 ];
 function pathAt(t) {
   let shown = false;
@@ -518,7 +518,7 @@ $('Gpage').innerHTML = `<div style="height:56px;background:#fff;border-bottom:1p
    <div style="margin-top:26px;display:grid;grid-template-columns:repeat(6,1fr);gap:16px">${[0, 1, 2, 3, 4, 5].map(i => `<div id="Gs${i}" style="border-radius:14px;overflow:hidden;border:1px solid var(--line)">${thumb(i)}</div>`).join('')}</div>
   </div>`;
 const Gs = kf([[36.8, 1.15], [38.4, 1.15], [39.4, 0.72, x => out(x)], [43.3, 0.76]]);
-const Gx = kf([[36.8, -150], [38.4, -150], [39.4, 0, x => out(x)]]);
+const Gx = () => 0; // the card stays centered while the link is copied
 const Gy = kf([[36.8, 30], [38.4, 30], [39.4, -734, x => out(x)], [41.2, -734], [43.3, -900]]);
 function seekG(t) {
   if (!vis($('G'), t, 36.75, 43.35, 0.35, 0.45)) return;

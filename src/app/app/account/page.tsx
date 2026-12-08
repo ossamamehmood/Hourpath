@@ -14,6 +14,7 @@ import { isEmailConfigured } from "@/server/email";
 import { EmailPrefsForm } from "./email-prefs";
 import { WorkspacesList } from "./workspaces-panel";
 import { PendingInvites } from "@/components/app/pending-invites";
+import { RestoreBackup } from "@/components/app/restore-backup";
 import { withSystem } from "@/server/db/context";
 import { myPendingInvitations } from "@/server/services/workspace";
 
@@ -65,6 +66,7 @@ export default async function AccountPage() {
             )}
             <WorkspacesList workspaces={ws.map((w) => ({ slug: w.slug, name: w.name, role: w.role }))} />
             <Link href="/app/onboarding?new=1" className="text-sm font-medium underline underline-offset-4">Start another workspace</Link>
+            <RestoreBackup />
           </div>
         </Panel>
         <Panel>
